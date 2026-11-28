@@ -1,5 +1,5 @@
 mod agy_config;
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod agy_smoke_tests;
 mod app_config;
 mod app_store;

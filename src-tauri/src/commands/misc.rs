@@ -5409,6 +5409,7 @@ pub async fn open_provider_terminal(
     state: State<'_, crate::store::AppState>,
     agy_accounts: State<'_, crate::commands::AgyAccountState>,
     copilot_auth: State<'_, crate::commands::CopilotAuthState>,
+    agyMode: Option<crate::services::provider::agy_gateway::GatewayMode>,
     app: String,
     #[allow(non_snake_case)] providerId: String,
     cwd: Option<String>,
@@ -5429,10 +5430,16 @@ pub async fn open_provider_terminal(
         .ok_or_else(|| format!("提供商 {providerId} 不存在"))?;
 
     let mut launch = match app_type {
-        AppType::Agy => {
-            switch_agy_to_bound_account(&agy_accounts.0, provider).await?;
-            agy_terminal_launch(provider)?
-        }
+        AppType::Agy => match agyMode {
+            Some(mode) => agy_provider_launch(
+                crate::services::provider::agy_gateway::launch(state.inner(), provider, mode)
+                    .await?,
+            )?,
+            None => {
+                switch_agy_to_bound_account(&agy_accounts.0, provider).await?;
+                agy_terminal_launch(provider)?
+            }
+        },
         AppType::Copilot => {
             let account = copilot_bound_account(&copilot_auth, provider).await?;
             copilot_terminal_launch(provider, account)?
@@ -5567,7 +5574,7 @@ fn resolve_launch_cwd(cwd: Option<String>) -> Result<Option<PathBuf>, String> {
 /// 在终端里启动的一次供应商会话：跑什么命令、只给它哪些环境变量、退出后删哪些临时
 /// 文件。打开终端那一层（各家终端的 AppleScript、Linux 候选列表、Windows start）对所有
 /// 应用共用，只有这里按应用不同。
-struct ProviderLaunch {
+pub(crate) struct ProviderLaunch {
     /// 启动前打印的说明
     title: &'static str,
     /// 说明下面打印的路径（只在 macOS / Linux 打印）
@@ -5954,6 +5961,11 @@ async fn switch_agy_to_bound_account(
 fn agy_terminal_launch(provider: &crate::provider::Provider) -> Result<ProviderLaunch, String> {
     let launch = crate::services::provider::agy_direct::terminal_launch(provider)
         .map_err(|e| e.to_string())?;
+    agy_provider_launch(launch)
+}
+pub(crate) fn agy_provider_launch(
+    launch: crate::agy_config::AgyLaunch,
+) -> Result<ProviderLaunch, String> {
     let Some(dir) = launch.gemini_dir else {
         let (args, batch_command, batch_vars) = match launch.model {
             Some(model) => (
@@ -5974,14 +5986,22 @@ fn agy_terminal_launch(provider: &crate::provider::Provider) -> Result<ProviderL
             cleanup: Vec::new(),
         });
     };
+    let mut args = vec![format!("--gemini_dir={}", dir.to_string_lossy())];
+    let mut batch_command = format!("agy \"--gemini_dir=%{AGY_DIR_BATCH_VAR}%\"");
+    let mut batch_vars = vec![(AGY_DIR_BATCH_VAR, dir.to_string_lossy().into_owned())];
+    if let Some(model) = launch.model {
+        args.push(format!("--model={model}"));
+        batch_command.push_str(&format!(" \"--model=%{AGY_MODEL_BATCH_VAR}%\""));
+        batch_vars.push((AGY_MODEL_BATCH_VAR, model));
+    }
     Ok(ProviderLaunch {
         title: "Using a private Antigravity profile for this provider:",
         detail: Some(dir.clone()),
         program: "agy",
-        args: vec![format!("--gemini_dir={}", dir.to_string_lossy())],
-        batch_command: format!("agy \"--gemini_dir=%{AGY_DIR_BATCH_VAR}%\""),
+        args,
+        batch_command,
         env: launch.env,
-        batch_vars: vec![(AGY_DIR_BATCH_VAR, dir.to_string_lossy().into_owned())],
+        batch_vars,
         cleanup: Vec::new(),
     })
 }
@@ -5993,13 +6013,16 @@ pub(crate) fn open_agy_resume_terminal(
     conversation: &str,
     cwd: Option<String>,
 ) -> Result<(), String> {
-    let mut launch = agy_terminal_launch(provider)?;
+    resume_agy_launch(agy_terminal_launch(provider)?, conversation, cwd)
+}
+pub(crate) fn resume_agy_launch(
+    mut launch: ProviderLaunch,
+    conversation: &str,
+    cwd: Option<String>,
+) -> Result<(), String> {
     // 只有 Key 卡有私有目录（启动前打印的那行路径）；官方卡的参数可能只有 `--model`。
     if launch.detail.is_none() {
-        return Err(format!(
-            "「{}」已不再带 API Key，无法恢复它在私有目录里的会话",
-            provider.name
-        ));
+        return Err("此供应商已不再带 API Key，无法恢复私有目录里的会话".into());
     }
     let resume = format!("--conversation={conversation}");
     launch.args.push(resume.clone());

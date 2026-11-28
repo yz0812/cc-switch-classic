@@ -95,7 +95,10 @@ import {
   isNativeOpencodeConfig,
 } from "@/components/providers/forms/helpers/opencodeFormUtils";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { OpenTerminalDialog } from "@/components/providers/OpenTerminalDialog";
+import {
+  OpenTerminalDialog,
+  terminalIsIsolated,
+} from "@/components/providers/OpenTerminalDialog";
 import { discardUnsavedChanges, hasUnsavedChanges } from "@/lib/unsavedChanges";
 import { checkToolUpdatesInBackground } from "@/components/apps/useToolManagement";
 import { EnvWarningBanner } from "@/components/env/EnvWarningBanner";
@@ -332,6 +335,7 @@ function App() {
     provider: Provider;
     action: "remove" | "delete";
   } | null>(null);
+  const [agyMode, setAgyMode] = useState<AppMode>("direct");
   const [terminalProvider, setTerminalProvider] = useState<Provider | null>(
     null,
   );
@@ -1569,9 +1573,35 @@ function App() {
         className="min-h-0 flex-1 overflow-y-auto scroll-stable overflow-x-hidden px-6 pb-12 pt-4"
       >
         <div className="space-y-4">
+          {activeApp === "agy" && (
+            <>
+              <PageTabs
+                aria-label={t("provider.agyLaunchMode")}
+                value={agyMode}
+                onValueChange={setAgyMode}
+                items={(["direct", "route", "stack"] as const).map((value) => ({
+                  value,
+                  label: t(`mode.names.${value}`),
+                }))}
+              />
+              {agyMode !== "direct" && (
+                <p className="text-body text-fg-2">
+                  {t(`provider.agyLaunchHint.${agyMode}`)}
+                </p>
+              )}
+            </>
+          )}
           <ProviderList
             {...listCallbacks}
-            providers={providers}
+            providers={
+              activeApp === "agy" && agyMode !== "direct"
+                ? Object.fromEntries(
+                    Object.entries(providers).filter(([, p]) =>
+                      terminalIsIsolated(p, "agy"),
+                    ),
+                  )
+                : providers
+            }
             currentProviderId={currentProviderId}
             appId={activeApp}
             isLoading={isLoading}
@@ -1888,6 +1918,9 @@ function App() {
 
         <OpenTerminalDialog
           provider={terminalProvider}
+          agyMode={
+            activeApp === "agy" && agyMode !== "direct" ? agyMode : undefined
+          }
           appId={activeApp}
           onClose={() => setTerminalProvider(null)}
         />

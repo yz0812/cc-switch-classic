@@ -147,16 +147,41 @@ pub(crate) fn has_managed_content(settings: &Value) -> bool {
 
 /// 私有目录里 `settings.json` 的补丁：Key 模式加上卡上的模型。
 fn key_profile_patch(projection: &AgyProjection) -> JsonPatch {
+    let mut patch = model_patch(&projection.model);
+    let entry = KeyPath::new(&["customModelsConfig", "customModels", "ccs-direct"]);
+    if let Some(id) = projection.model.as_deref().filter(|id| is_model_id(id)) {
+        patch.set.push((entry, catalog_entry(id, id)));
+    } else {
+        patch.remove.push(entry);
+    }
+    patch
+}
+
+fn model_patch(model_name: &Option<String>) -> JsonPatch {
     let mut patch = JsonPatch::default();
     patch
         .set
         .push((KeyPath::new(&["modelProvider"]), json!("gemini")));
     let model = KeyPath::new(&["model"]);
-    match &projection.model {
+    match model_name {
         Some(name) => patch.set.push((model, json!(name))),
         None => patch.remove.push(model),
     }
     patch
+}
+
+/// Single Gemini model resource name (native display names can contain spaces).
+pub(crate) fn is_model_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        && id != "."
+        && id != ".."
+}
+pub(crate) fn catalog_entry(id: &str, label: &str) -> Value {
+    json!({"modelId":id,"modelName":format!("gemini-api://{id}"),"label":label,
+           "apiProvider":"API_PROVIDER_GOOGLE_GEMINI","modelFeatures":{"supportsToolCalls":true,"zeroShotCapable":true}})
 }
 
 /// 撤掉 #8268 测试版写进真实 `settings.json` 的 `modelProvider`，模型和其余键不动。
@@ -192,7 +217,7 @@ pub(crate) fn release_model_provider(
 pub(crate) struct AgyLaunch {
     /// Key 模式的私有 `--gemini_dir`；官方登录卡为 `None`，直接跑原生 `agy`。
     pub gemini_dir: Option<PathBuf>,
-    /// 官方登录卡的 `--model`（显示名，只对这次会话生效）；Key 卡的模型写在私有目录里，为 `None`。
+    /// 启动时选择的官方显示名或自定义模型 ID。
     pub model: Option<String>,
     /// 只给这一个 agy 进程的环境变量；`None` 表示要清掉（用户 rc 里可能 export 过）。
     pub env: Vec<(&'static str, Option<String>)>,
@@ -209,10 +234,10 @@ pub(crate) fn prepare_launch(provider_id: &str, settings: &Value) -> Result<AgyL
         });
     }
     let dir = key_profile_dir(provider_id);
-    prepare_key_profile(&dir, &projection)?;
+    prepare_key_profile(&dir, key_profile_patch(&projection))?;
     Ok(AgyLaunch {
         gemini_dir: Some(dir),
-        model: None,
+        model: projection.model.filter(|id| is_model_id(id)),
         env: vec![
             ("GEMINI_API_KEY", projection.api_key.clone()),
             ("GOOGLE_GEMINI_BASE_URL", projection.base_url.clone()),
@@ -220,14 +245,37 @@ pub(crate) fn prepare_launch(provider_id: &str, settings: &Value) -> Result<AgyL
     })
 }
 
-fn prepare_key_profile(dir: &Path, projection: &AgyProjection) -> Result<(), AppError> {
+pub(crate) fn routed_launch(
+    dir: PathBuf,
+    base: String,
+    token: String,
+    model: Option<String>,
+    catalog: Value,
+) -> Result<AgyLaunch, AppError> {
+    let mut patch = model_patch(&model);
+    patch.set.push((
+        KeyPath::new(&["customModelsConfig", "customModels"]),
+        catalog,
+    ));
+    prepare_key_profile(&dir, patch)?;
+    Ok(AgyLaunch {
+        gemini_dir: Some(dir),
+        model: model.filter(|id| is_model_id(id)),
+        env: vec![
+            ("GEMINI_API_KEY", Some(token)),
+            ("GOOGLE_GEMINI_BASE_URL", Some(base)),
+        ],
+    })
+}
+
+fn prepare_key_profile(dir: &Path, patch: JsonPatch) -> Result<(), AppError> {
     let settings = dir.join("antigravity-cli").join("settings.json");
     let pre = if settings.exists() {
         Some(fs::read(&settings).map_err(|e| AppError::io(&settings, e))?)
     } else {
         None
     };
-    let bytes = key_profile_patch(projection)
+    let bytes = patch
         .apply(&settings, pre.as_deref())
         .map_err(AppError::from)?;
     if pre.as_deref() != Some(bytes.as_slice()) {
@@ -801,7 +849,7 @@ mod integration_tests {
         let command = sessions[0].resume_command.clone().unwrap();
         assert!(!command.contains("fixture"), "{command}");
         assert_eq!(command, resume_command(Some(&dir), "abc-123"));
-        let (found, id) = agy_direct::key_resume_target(&db, &command)
+        let (found, id, _) = agy_direct::key_resume_target(&db, &command)
             .unwrap()
             .unwrap();
         assert_eq!(found.id, "relay one");

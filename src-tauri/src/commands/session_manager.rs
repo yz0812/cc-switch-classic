@@ -214,10 +214,20 @@ pub async fn launch_session_terminal(
 ) -> Result<bool, String> {
     // Antigravity 第三方 Key 的会话：命令里只有私有目录、没有 Key，按「打开终端」的方式补上
     // 那张卡的 Key 再恢复。
-    if let Some((provider, conversation)) =
+    if let Some((provider, conversation, mode)) =
         crate::services::provider::agy_direct::key_resume_target(&state.db, &command)
             .map_err(|e| e.to_string())?
     {
+        if let Some(mode) = mode {
+            let launch =
+                crate::services::provider::agy_gateway::launch(&state, &provider, mode).await?;
+            crate::commands::misc::resume_agy_launch(
+                crate::commands::misc::agy_provider_launch(launch)?,
+                &conversation,
+                cwd,
+            )?;
+            return Ok(true);
+        }
         crate::commands::misc::open_agy_resume_terminal(&provider, &conversation, cwd)?;
         return Ok(true);
     }

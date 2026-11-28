@@ -217,6 +217,7 @@ export function terminalIsIsolated(
 interface OpenTerminalDialogProps {
   /** 有值即打开 */
   provider: Provider | null;
+  agyMode?: "route" | "stack";
   appId: AppId;
   onClose: () => void;
 }
@@ -228,6 +229,7 @@ interface OpenTerminalDialogProps {
 export function OpenTerminalDialog({
   provider,
   appId,
+  agyMode,
   onClose,
 }: OpenTerminalDialogProps) {
   const { t } = useTranslation();
@@ -298,6 +300,7 @@ export function OpenTerminalDialog({
       await providersApi.openTerminal(provider.id, appId, {
         cwd: dir,
         skipPermissions,
+        ...(agyMode ? { agyMode } : {}),
         ...(args ? { extraArgs: args } : {}),
       });
       writeRecent(
@@ -343,7 +346,12 @@ export function OpenTerminalDialog({
         </DialogHeader>
 
         <div className="space-y-4 px-6 py-3">
-          {provider && terminalIsIsolated(provider, appId) && (
+          {agyMode && (
+            <Notice title={t("mode.names." + agyMode)}>
+              {t("provider.agyLaunchHint." + agyMode)}
+            </Notice>
+          )}
+          {!agyMode && provider && terminalIsIsolated(provider, appId) && (
             <Notice title={t("provider.openTerminalDialog.isolationTitle")}>
               {/* Antigravity 没有「切换」，Claude Code 那句「之后切换不会影响它」对它不成立 */}
               {t(

@@ -200,7 +200,7 @@ impl ProviderType {
                 ProviderType::Claude
             }
             AppType::Codex => ProviderType::Codex,
-            AppType::Gemini => {
+            AppType::Gemini | AppType::Agy => {
                 // 检测是否为 CLI 模式（OAuth）
                 let adapter = GeminiAdapter::new();
                 if let Some(auth) = adapter.extract_auth(provider) {
@@ -223,7 +223,6 @@ impl ProviderType {
             | AppType::Kimi
             | AppType::Dsh
             | AppType::Omp
-            | AppType::Agy
             | AppType::Copilot => return None,
         };
         Some(provider_type)
@@ -277,7 +276,7 @@ pub fn get_adapter(app_type: &AppType) -> Option<Box<dyn ProviderAdapter>> {
     Some(match app_type {
         AppType::Claude | AppType::ClaudeDesktop => Box::new(ClaudeAdapter::new()),
         AppType::Codex => Box::new(CodexAdapter::new()),
-        AppType::Gemini => Box::new(GeminiAdapter::new()),
+        AppType::Gemini | AppType::Agy => Box::new(GeminiAdapter::new()),
         AppType::GrokBuild => Box::new(CodexAdapter::new()),
         AppType::OpenCode | AppType::OpenClaw | AppType::Hermes => Box::new(CodexAdapter::new()),
         AppType::Pi
@@ -285,7 +284,6 @@ pub fn get_adapter(app_type: &AppType) -> Option<Box<dyn ProviderAdapter>> {
         | AppType::Kimi
         | AppType::Dsh
         | AppType::Omp
-        | AppType::Agy
         | AppType::Copilot => return None,
     })
 }

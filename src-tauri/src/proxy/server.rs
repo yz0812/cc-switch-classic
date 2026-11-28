@@ -418,6 +418,8 @@ impl ProxyServer {
             // GET `/models`、GET `/models/<id>` 等只读端点。如果只挂 POST，这些 GET
             // 请求会在路由层 404，绕过本地代理的统计、整流和故障转移。
             .route("/v1beta/*path", any(handlers::handle_gemini))
+            .route("/agy/v1beta/models/*path", post(handlers::handle_gemini))
+            .route("/agy/v1/models/*path", post(handlers::handle_gemini))
             .route("/gemini/v1beta/*path", any(handlers::handle_gemini))
             // Gemini 的 GA 版本也叫 /v1，给原 SDK 留一条出口
             .route("/gemini/v1/*path", any(handlers::handle_gemini))

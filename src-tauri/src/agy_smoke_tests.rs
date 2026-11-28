@@ -1,5 +1,7 @@
 //! Explicit opt-in native smoke test. Never reads the real database itself.
-use crate::{agy_config, app_config::AppType, database::Database, provider::Provider};
+#[cfg(unix)]
+use crate::app_config::AppType;
+use crate::{agy_config, database::Database, provider::Provider};
 use serde_json::{json, Value};
 use std::{fs, path::Path, sync::Arc};
 
@@ -25,9 +27,13 @@ async fn native(
     if let Some(dir) = &launch.gemini_dir {
         cmd.arg(format!("--gemini_dir={}", dir.display()));
     }
+    if let Some(model) = &launch.model {
+        cmd.arg(format!("--model={model}"));
+    }
     cmd.args(args)
         .current_dir(home.join("workspace"))
         .env("HOME", home)
+        .env("USERPROFILE", home)
         .env_remove("GEMINI_API_KEY")
         .env_remove("GOOGLE_GEMINI_BASE_URL")
         .kill_on_drop(true);
@@ -43,6 +49,7 @@ async fn native(
 }
 
 #[tokio::test]
+#[cfg(unix)]
 #[ignore = "requires CCS_AGY_SMOKE_CONFIG, CCS_AGY_SMOKE_BIN and explicit paid API authorization"]
 #[serial_test::serial]
 async fn agy_live_provider_skill_session_and_tokens() {
@@ -212,4 +219,126 @@ for line in sys.stdin:
         "SMOKE session_preview=ok imported={} repeated_import=0",
         first.imported
     );
+}
+
+/// Real CLI, loopback-only upstreams, synthetic keys and an in-memory CCS database.
+#[tokio::test]
+#[ignore = "requires CCS_AGY_SMOKE_BIN and an isolated test home"]
+#[serial_test::serial]
+async fn custom_model_routes_to_the_selected_agy_provider() {
+    use crate::{
+        services::provider::{
+            agy_direct,
+            agy_gateway::{self, GatewayMode},
+        },
+        store::AppState,
+    };
+    use axum::{
+        http::{HeaderMap, Uri},
+        routing::post,
+        Router,
+    };
+    let bin = std::env::var("CCS_AGY_SMOKE_BIN").expect("native agy");
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    fs::create_dir(home.join("workspace")).unwrap();
+    let _restore = RestoreHome(std::env::var_os("CC_SWITCH_TEST_HOME"));
+    std::env::set_var("CC_SWITCH_TEST_HOME", home);
+    crate::settings::reload_settings().unwrap();
+    let db = Arc::new(Database::memory().unwrap());
+    let state = AppState::new(db.clone());
+    let mut global = db.get_global_proxy_config().await.unwrap();
+    global.listen_port = 0;
+    global.listen_address = "127.0.0.1".into();
+    db.update_global_proxy_config(global).await.unwrap();
+    let mut cards = Vec::new();
+    for name in ["alpha", "beta"] {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let upstream = move |uri: Uri, headers: HeaderMap| async move {
+            let has_key = headers
+                .get("x-goog-api-key")
+                .and_then(|value| value.to_str().ok())
+                == Some(name);
+            let selected = uri.path() == "/v1beta/models/gemini-4-carbon:streamGenerateContent";
+            let marker = if has_key && selected {
+                name
+            } else {
+                "auxiliary"
+            };
+            let body = json!({
+                "candidates": [{"index": 0, "content": {"role":"model","parts":[{"text":marker}]}, "finishReason":"STOP"}],
+                "usageMetadata":{"promptTokenCount":12,"candidatesTokenCount":3,"totalTokenCount":15}
+            });
+            (
+                [("content-type", "text/event-stream")],
+                format!("data: {body}\n\n"),
+            )
+        };
+        let router = Router::new().route("/v1beta/models/*path", post(upstream));
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let p = Provider::with_id(
+            name.into(),
+            name.into(),
+            json!({"env":{"GEMINI_API_KEY":name,"GOOGLE_GEMINI_BASE_URL":format!("http://{address}")},"config":{"model":{"name":"gemini-4-carbon"}}}),
+            None,
+        );
+        db.save_provider("agy", &p).unwrap();
+        cards.push(p);
+    }
+    for mode in [None, Some(GatewayMode::Route), Some(GatewayMode::Stack)] {
+        let mut launch = match mode {
+            None => agy_direct::terminal_launch(&cards[0]).unwrap(),
+            Some(mode) => agy_gateway::launch(&state, &cards[0], mode).await.unwrap(),
+        };
+        let expected = if mode == Some(GatewayMode::Stack) {
+            &cards[..]
+        } else {
+            &cards[..1]
+        };
+        for card in expected {
+            if card.id == "beta" {
+                let dir = launch.gemini_dir.as_ref().unwrap();
+                let doc: Value = serde_json::from_slice(
+                    &fs::read(dir.join("antigravity-cli/settings.json")).unwrap(),
+                )
+                .unwrap();
+                let entries = doc["customModelsConfig"]["customModels"]
+                    .as_object()
+                    .unwrap();
+                launch.model = Some(
+                    entries
+                        .values()
+                        .find_map(|m| {
+                            m["label"]
+                                .as_str()
+                                .filter(|l| l.starts_with("beta /"))
+                                .map(str::to_owned)
+                        })
+                        .unwrap(),
+                );
+            }
+            let output = native(
+                &bin,
+                home,
+                &launch,
+                &[
+                    "--print",
+                    "Return the marker",
+                    "--print-timeout",
+                    "12s",
+                    "--output-format",
+                    "json",
+                ],
+            )
+            .await;
+            let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+            assert_eq!(
+                result["response"].as_str().unwrap_or("").trim(),
+                card.id,
+                "{mode:?} {result}"
+            );
+        }
+    }
+    state.proxy_service.stop().await.unwrap();
 }

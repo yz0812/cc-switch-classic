@@ -100,6 +100,11 @@
     "windowClose": "關閉視窗"
   },
   "provider": {
+    "agyLaunchMode": "終端連線模式",
+    "agyLaunchHint": {
+      "route": "從供應商卡片開啟終端，請求會經 CCS 本機路由送至該供應商。使用期間請保持 CCS 執行。",
+      "stack": "從預設供應商卡片開啟終端。在 /model 選擇各張金鑰卡設定的模型 ID；內建模型請求交給預設供應商。使用期間請保持 CCS 執行。"
+    },
     "connectivityCheck": "檢測連通",
     "tabProvider": "供應商",
     "tabUniversal": "通用供應商",
@@ -222,8 +227,8 @@
     "geminiConfigHint": "使用 .env 格式設定 Gemini",
     "form": {
       "agy": {
-        "endpointHelp": "留空用 Google 預設 API。第三方位址須相容 Gemini API，並支援 agy 內建的 Gemini 模型。",
-        "modelHelp": "填模型清單裡的顯示名稱，可點「取得模型清單」選擇。只對那次工作階段生效。",
+        "endpointHelp": "留空使用 Google 預設 API。第三方位址須相容 Gemini API。",
+        "modelHelp": "可選擇內建模型顯示名稱，第三方金鑰卡也可填寫服務端模型 ID。",
         "keyFieldsHint": "模型、Key 和位址都只在「開啟終端機」時使用，不寫進 Antigravity 自己的設定。",
         "envFile": "啟動環境變數",
         "envFileHint": "從卡片「開啟終端機」啟動 agy 時，CC Switch 只把 API Key 和請求位址傳給那一個 agy 行程，不寫進任何檔案。其他環境變數不會套用。",

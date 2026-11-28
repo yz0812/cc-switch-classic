@@ -100,6 +100,11 @@
     "windowClose": "ウィンドウを閉じる"
   },
   "provider": {
+    "agyLaunchMode": "ターミナルの接続モード",
+    "agyLaunchHint": {
+      "route": "プロバイダーカードからターミナルを開くと、CCS がそのプロバイダーにリクエストを転送します。利用中は CCS を起動したままにしてください。",
+      "stack": "既定のプロバイダーカードからターミナルを開き、/model で各 API キーカードのモデル ID を選択できます。内蔵モデルのリクエストは既定のプロバイダーに転送されます。利用中は CCS を起動したままにしてください。"
+    },
     "connectivityCheck": "接続チェック",
     "tabProvider": "プロバイダー",
     "tabUniversal": "統一プロバイダー",
@@ -222,8 +227,8 @@
     "geminiConfigHint": ".env 形式で Gemini を設定してください",
     "form": {
       "agy": {
-        "endpointHelp": "空欄なら Google の標準 API を使います。外部接続先は Gemini API と agy 内蔵の Gemini モデルに対応している必要があります。",
-        "modelHelp": "モデル一覧の表示名を入力してください（「モデル一覧を取得」から選べます）。そのセッションにのみ適用されます。",
+        "endpointHelp": "空欄では Google の標準 API を使用します。外部接続先は Gemini API に対応している必要があります。",
+        "modelHelp": "内蔵モデルの表示名を選択するか、API キーカードに接続先のモデル ID を入力してください。",
         "keyFieldsHint": "モデル、キー、エンドポイントは「ターミナルを開く」でのみ使われ、Antigravity 自身の設定には書き込みません。",
         "envFile": "起動時の環境変数",
         "envFileHint": "カードの「ターミナルを開く」から agy を起動すると、CC Switch は API キーとエンドポイントをその agy プロセスだけに渡し、ファイルには書き込みません。他の環境変数は適用されません。",

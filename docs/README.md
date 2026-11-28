@@ -30,3 +30,5 @@
 [模型目录的 Fast 能力](decisions/implemented/bug-fix/2026-11-11-codex-catalog-fast-mode.md)：保留官方 GPT 模型的速度档元数据，覆盖直连、路由及聚合模型。
 
 [独立维护版 Windows 便携包](decisions/implemented/process/2026-11-17-windows-portable-release.md)：主分支维护、单一 Windows x64 产物、手动构建与标签发布边界。
+
+[Antigravity CLI 的终端路由和聚合](decisions/implemented/feature/2026-11-28-agy-terminal-routing.md) 记录按会话选择供应商的依据和验证方式。

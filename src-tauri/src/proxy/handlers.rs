@@ -2653,35 +2653,56 @@ pub async fn handle_gemini(
     drop(body_bytes);
 
     // Gemini 的模型名称在 URI 中
-    let mut ctx = RequestContext::new(
-        &state,
-        &body,
-        &headers,
-        AppType::Gemini,
-        "Gemini",
-        "gemini",
-        None,
-    )
-    .await?
-    .with_model_from_uri(&uri);
-
-    // 提取完整的路径和查询参数
-    let endpoint = uri
-        .path_and_query()
-        .map(|pq| pq.as_str())
-        .unwrap_or(uri.path());
-
-    let is_stream = body
-        .get("stream")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
+    let raw_endpoint = uri.path_and_query().map_or(uri.path(), |pq| pq.as_str());
+    let (app, name, tag, target, endpoint) = if let Some(path) = raw_endpoint.strip_prefix("/agy/")
+    {
+        let token = headers
+            .get("x-goog-api-key")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        let (prefix, resource) = path
+            .split_once("/models/")
+            .ok_or_else(|| ProxyError::InvalidRequest("Missing model".into()))?;
+        let (requested, action) = resource
+            .split_once(':')
+            .ok_or_else(|| ProxyError::InvalidRequest("Missing model action".into()))?;
+        if !crate::agy_config::is_model_id(requested)
+            || !matches!(
+                action.split('?').next(),
+                Some("generateContent" | "streamGenerateContent" | "countTokens")
+            )
+        {
+            return Err(ProxyError::InvalidRequest(
+                "Invalid Antigravity model action".into(),
+            ));
+        }
+        let target = crate::services::provider::agy_gateway::resolve(&state.db, token, requested)?;
+        let endpoint = format!("/{prefix}/models/{}:{action}", target.upstream_model);
+        (AppType::Agy, "agy", "Antigravity", Some(target), endpoint)
+    } else {
+        (
+            AppType::Gemini,
+            "gemini",
+            "Gemini",
+            None,
+            raw_endpoint.to_owned(),
+        )
+    };
+    let mut ctx = RequestContext::new(&state, &body, &headers, app.clone(), tag, name, target)
+        .await?
+        .with_model_from_uri(&uri);
+    let is_stream = (app == AppType::Agy && uri.path().ends_with(":streamGenerateContent"))
+        || body
+            .get("stream")
+            .and_then(|s| s.as_bool())
+            .unwrap_or(false);
 
     let forwarder = ctx.create_forwarder(&state);
     let mut result = match forwarder
         .forward_with_retry(
-            &AppType::Gemini,
+            &app,
             method,
-            endpoint,
+            &endpoint,
             &body,
             headers,
             extensions,

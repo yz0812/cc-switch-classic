@@ -20,6 +20,16 @@ pub fn sync_agy_usage(db: &Database) -> Result<SessionSyncResult, AppError> {
         let Some(path) = session.source_path else {
             continue;
         };
+        // Gateway requests already have per-provider usage records.
+        if Path::new(&path)
+            .strip_prefix(crate::agy_config::key_profiles_root())
+            .ok()
+            .and_then(|p| p.components().next())
+            .and_then(|part| part.as_os_str().to_str())
+            .is_some_and(|name| name.starts_with("@route-") || name.starts_with("@stack-"))
+        {
+            continue;
+        }
         result.files_scanned += 1;
         match agy::records(std::path::Path::new(&path)) {
             Ok(rows) => {

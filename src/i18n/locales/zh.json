@@ -100,6 +100,11 @@
     "windowClose": "关闭窗口"
   },
   "provider": {
+    "agyLaunchMode": "终端连接模式",
+    "agyLaunchHint": {
+      "route": "从供应商卡片打开终端，请求将通过 CCS 本地路由发给该供应商。使用期间请保持 CCS 运行。",
+      "stack": "从默认供应商卡片打开终端。在 /model 中可选择各张密钥卡配置的模型 ID；内置模型请求交给默认供应商。使用期间请保持 CCS 运行。"
+    },
     "connectivityCheck": "检测连通",
     "tabProvider": "供应商",
     "tabUniversal": "统一供应商",
@@ -222,8 +227,8 @@
     "geminiConfigHint": "使用 .env 格式配置 Gemini",
     "form": {
       "agy": {
-        "endpointHelp": "留空用 Google 默认 API。第三方地址须兼容 Gemini API，并支持 agy 内置的 Gemini 模型。",
-        "modelHelp": "填模型列表里的显示名称，可点「获取模型列表」选择。只对那次会话生效。",
+        "endpointHelp": "留空使用 Google 默认 API。第三方地址须兼容 Gemini API。",
+        "modelHelp": "可选择内置模型显示名，第三方密钥卡也可填写服务端模型 ID。",
         "keyFieldsHint": "模型、Key 和地址都只在「打开终端」时使用，不写进 Antigravity 自己的设置。",
         "envFile": "启动环境变量",
         "envFileHint": "从卡片「打开终端」启动 agy 时，CC Switch 只把 API Key 和请求地址传给那一个 agy 进程，不写进任何文件。其他环境变量不会应用。",

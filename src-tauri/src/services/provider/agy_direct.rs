@@ -84,15 +84,21 @@ pub(crate) fn terminal_launch(provider: &Provider) -> Result<agy_config::AgyLaun
 pub(crate) fn key_resume_target(
     db: &Database,
     command: &str,
-) -> Result<Option<(Provider, String)>, AppError> {
+) -> Result<Option<(Provider, String, Option<super::agy_gateway::GatewayMode>)>, AppError> {
     for provider in db.get_all_providers("agy")?.into_values() {
-        let dir = agy_config::key_profile_dir(&provider.id);
-        let prefix = agy_config::resume_command(Some(&dir), "");
-        let Some(id) = command.strip_prefix(&prefix) else {
-            continue;
-        };
-        if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-            return Ok(Some((provider, id.to_string())));
+        use super::agy_gateway::GatewayMode;
+        for mode in [None, Some(GatewayMode::Route), Some(GatewayMode::Stack)] {
+            let dir = mode.map_or_else(
+                || agy_config::key_profile_dir(&provider.id),
+                |m| m.dir(&provider.id),
+            );
+            let prefix = agy_config::resume_command(Some(&dir), "");
+            let Some(id) = command.strip_prefix(&prefix) else {
+                continue;
+            };
+            if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+                return Ok(Some((provider, id.to_string(), mode)));
+            }
         }
     }
     Ok(None)
