@@ -1,6 +1,7 @@
 import { Suspense, type ComponentType } from "react";
 // 冷启动模块转换在收集阶段完成，行为测试的计时只覆盖实际交互。
 import App from "@/App";
+import { CLASSIC_VERSION } from "@/lib/classicVersion";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -332,6 +333,44 @@ describe("App integration with MSW", () => {
     expect(toastErrorMock).not.toHaveBeenCalled();
     expect(toastSuccessMock).toHaveBeenCalled();
   }, 10_000);
+
+  it("selects the next Antigravity terminal mode above the scrolling provider list", async () => {
+    localStorage.setItem("cc-switch-last-app", "agy");
+    setSettings({
+      firstRunNoticeConfirmed: true,
+      newLayoutNoticeConfirmed: true,
+      whatsNewSeenVersion: CLASSIC_VERSION,
+    });
+    setProviders("agy", {
+      official: { id: "official", name: "Account card", settingsConfig: {} },
+      key: {
+        id: "key",
+        name: "API card",
+        settingsConfig: { env: { GEMINI_API_KEY: "fixture" } },
+      },
+    });
+    const { container } = renderApp(App);
+    const list = await screen.findByTestId("provider-list");
+    await waitFor(() => expect(list).toHaveTextContent("Account card"));
+    const modes = screen.getByRole("group", { name: "mode.tabsLabel" });
+    expect(container.querySelector("#main-content")).not.toContainElement(
+      modes,
+    );
+    const stack = within(modes).getByRole("button", {
+      name: "mode.names.stack",
+    });
+    fireEvent.click(stack);
+    expect(stack).toHaveAttribute("aria-pressed", "true");
+    expect(within(stack).getByRole("img")).toHaveAccessibleName(
+      "provider.agyLaunchMode",
+    );
+    expect(list).toHaveTextContent("API card");
+    expect(list).not.toHaveTextContent("Account card");
+    fireEvent.click(
+      within(modes).getByRole("button", { name: "mode.names.direct" }),
+    );
+    expect(list).toHaveTextContent("Account card");
+  });
 
   it("refreshes the route pointer when the proxy fails over to another provider", async () => {
     let routeProviderId = "claude-1";

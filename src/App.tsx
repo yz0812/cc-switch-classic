@@ -103,6 +103,7 @@ import { discardUnsavedChanges, hasUnsavedChanges } from "@/lib/unsavedChanges";
 import { checkToolUpdatesInBackground } from "@/components/apps/useToolManagement";
 import { EnvWarningBanner } from "@/components/env/EnvWarningBanner";
 import { SwitchModePanel } from "@/components/providers/mode/SwitchModePanel";
+import { ModeTabs } from "@/components/providers/mode/ModeTabs";
 import { proxyApi } from "@/lib/api/proxy";
 import type { AppMode, StartupAttachFailure } from "@/types/proxy";
 import { PROMPT_APP_IDS } from "@/lib/query/prompts";
@@ -1567,30 +1568,26 @@ function App() {
     }
 
     return (
-      <div
-        ref={providerScrollContainerRef}
-        id="main-content"
-        className="min-h-0 flex-1 overflow-y-auto scroll-stable overflow-x-hidden px-6 pb-12 pt-4"
-      >
-        <div className="space-y-4">
-          {activeApp === "agy" && (
-            <>
-              <PageTabs
-                aria-label={t("provider.agyLaunchMode")}
-                value={agyMode}
-                onValueChange={setAgyMode}
-                items={(["direct", "route", "stack"] as const).map((value) => ({
-                  value,
-                  label: t(`mode.names.${value}`),
-                }))}
-              />
-              {agyMode !== "direct" && (
-                <p className="text-body text-fg-2">
-                  {t(`provider.agyLaunchHint.${agyMode}`)}
-                </p>
-              )}
-            </>
-          )}
+      <>
+        {activeApp === "agy" && (settingsData?.showModeSwitcher ?? true) && (
+          <ModeTabs
+            modes={["direct", "route", "stack"]}
+            active={agyMode}
+            activeLabel={t("provider.agyLaunchMode")}
+            view={agyMode}
+            onView={setAgyMode}
+            describeMode={(mode) =>
+              mode === "direct"
+                ? t("mode.help.direct")
+                : `${t(`mode.names.${mode}`)} · ${t(`provider.agyLaunchHint.${mode}`)}`
+            }
+          />
+        )}
+        <div
+          ref={providerScrollContainerRef}
+          id="main-content"
+          className={`min-h-0 flex-1 overflow-y-auto scroll-stable overflow-x-hidden px-6 pb-12 ${activeApp === "agy" ? "pt-3" : "pt-4"}`}
+        >
           <ProviderList
             {...listCallbacks}
             providers={
@@ -1641,7 +1638,7 @@ function App() {
             }
           />
         </div>
-      </div>
+      </>
     );
   };
 

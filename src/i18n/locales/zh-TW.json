@@ -100,7 +100,7 @@
     "windowClose": "關閉視窗"
   },
   "provider": {
-    "agyLaunchMode": "終端連線模式",
+    "agyLaunchMode": "下次從卡片開啟終端機時使用",
     "agyLaunchHint": {
       "route": "從供應商卡片開啟終端，請求會經 CCS 本機路由送至該供應商。使用期間請保持 CCS 執行。",
       "stack": "從預設供應商卡片開啟終端。在 /model 選擇各張金鑰卡設定的模型 ID；內建模型請求交給預設供應商。使用期間請保持 CCS 執行。"

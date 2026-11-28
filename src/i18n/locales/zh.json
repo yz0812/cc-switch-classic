@@ -100,7 +100,7 @@
     "windowClose": "关闭窗口"
   },
   "provider": {
-    "agyLaunchMode": "终端连接模式",
+    "agyLaunchMode": "下次从卡片打开终端时使用",
     "agyLaunchHint": {
       "route": "从供应商卡片打开终端，请求将通过 CCS 本地路由发给该供应商。使用期间请保持 CCS 运行。",
       "stack": "从默认供应商卡片打开终端。在 /model 中可选择各张密钥卡配置的模型 ID；内置模型请求交给默认供应商。使用期间请保持 CCS 运行。"

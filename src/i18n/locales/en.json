@@ -100,7 +100,7 @@
     "windowClose": "Close window"
   },
   "provider": {
-    "agyLaunchMode": "Terminal connection mode",
+    "agyLaunchMode": "Selected for the next terminal opened from a provider card",
     "agyLaunchHint": {
       "route": "Open a terminal from a provider card to route requests to that provider through CCS. Keep CCS running.",
       "stack": "Open a terminal from the default provider card. Use /model to select model IDs from API key cards. Built-in model requests go to the default provider. Keep CCS running."

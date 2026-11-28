@@ -41,6 +41,8 @@ export const MODE_TONE: Record<
 interface ModeTabsProps {
   modes: AppMode[];
   active: AppMode;
+  activeLabel?: string;
+  describeMode?: (mode: AppMode) => string;
   view: AppMode;
   onView: (mode: AppMode) => void;
   failover?: {
@@ -61,6 +63,8 @@ interface ModeTabsProps {
 export function ModeTabs({
   modes,
   active,
+  activeLabel,
+  describeMode,
   view,
   onView,
   failover,
@@ -114,7 +118,7 @@ export function ModeTabs({
               {t(`mode.names.${mode}`)}
               {isActive && (
                 <span
-                  aria-label={t("mode.active")}
+                  aria-label={activeLabel ?? t("mode.active")}
                   role="img"
                   className={cn(
                     "h-1.5 w-1.5 rounded-full",
@@ -129,7 +133,7 @@ export function ModeTabs({
       <HelpTip title={t("mode.help.title")} className="-ms-2">
         {modes.map((mode) => (
           <span key={mode} className="block">
-            {t(`mode.help.${mode}`)}
+            {describeMode ? describeMode(mode) : t(`mode.help.${mode}`)}
           </span>
         ))}
       </HelpTip>
