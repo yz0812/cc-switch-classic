@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 
 interface UseGeminiConfigStateProps {
   preferConfigModel?: boolean;
@@ -230,6 +230,35 @@ export function useGeminiConfigState({
     ],
   );
 
+  // Antigravity：模型是否标成上游模型 ID（config.model.custom）；JSON 草稿无效时视为未标记
+  const geminiModelCustom = useMemo(() => {
+    if (!preferConfigModel) return false;
+    try {
+      return JSON.parse(geminiConfig || "{}")?.model?.custom === true;
+    } catch {
+      return false;
+    }
+  }, [geminiConfig, preferConfigModel]);
+
+  const handleGeminiModelCustomChange = useCallback(
+    (custom: boolean) => {
+      try {
+        const config = JSON.parse(geminiConfig || "{}");
+        const model = { ...config.model };
+        if (custom) {
+          model.custom = true;
+        } else {
+          delete model.custom;
+        }
+        config.model = model;
+        setGeminiConfig(JSON.stringify(config, null, 2));
+      } catch {
+        // Do not discard an invalid user JSON draft; submission remains blocked.
+      }
+    },
+    [geminiConfig, setGeminiConfig],
+  );
+
   // 处理 env 变化
   const handleGeminiEnvChange = useCallback(
     (value: string) => {
@@ -283,6 +312,7 @@ export function useGeminiConfigState({
     geminiApiKey,
     geminiBaseUrl,
     geminiModel,
+    geminiModelCustom,
     envError,
     configError,
     setGeminiEnv,
@@ -290,6 +320,7 @@ export function useGeminiConfigState({
     handleGeminiApiKeyChange,
     handleGeminiBaseUrlChange,
     handleGeminiModelChange,
+    handleGeminiModelCustomChange,
     handleGeminiEnvChange,
     handleGeminiConfigChange,
     resetGeminiConfig,

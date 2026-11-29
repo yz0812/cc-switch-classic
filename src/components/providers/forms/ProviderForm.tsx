@@ -1061,11 +1061,13 @@ function ProviderFormFull({
     geminiApiKey,
     geminiBaseUrl,
     geminiModel,
+    geminiModelCustom,
     envError,
     configError: geminiConfigError,
     handleGeminiApiKeyChange: originalHandleGeminiApiKeyChange,
     handleGeminiBaseUrlChange: originalHandleGeminiBaseUrlChange,
     handleGeminiModelChange: originalHandleGeminiModelChange,
+    handleGeminiModelCustomChange,
     handleGeminiEnvChange,
     handleGeminiConfigChange,
     resetGeminiConfig,
@@ -2927,6 +2929,8 @@ function ProviderFormFull({
               shouldShowModelField={true}
               model={geminiModel}
               onModelChange={handleGeminiModelChange}
+              modelCustom={geminiModelCustom}
+              onModelCustomChange={handleGeminiModelCustomChange}
               speedTestEndpoints={speedTestEndpoints}
             />
           )}

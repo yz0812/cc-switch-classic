@@ -280,7 +280,7 @@ async fn custom_model_routes_to_the_selected_agy_provider() {
         let p = Provider::with_id(
             name.into(),
             name.into(),
-            json!({"env":{"GEMINI_API_KEY":name,"GOOGLE_GEMINI_BASE_URL":format!("http://{address}")},"config":{"model":{"name":"gemini-4-carbon"}}}),
+            json!({"env":{"GEMINI_API_KEY":name,"GOOGLE_GEMINI_BASE_URL":format!("http://{address}")},"config":{"model":{"name":"gemini-4-carbon","custom":true}}}),
             None,
         );
         db.save_provider("agy", &p).unwrap();

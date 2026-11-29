@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FormLabel } from "@/components/ui/form";
 import { Download, Info, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { HelpTip } from "@/components/ui/help-tip";
 import { toast } from "@/lib/toast";
 import EndpointSpeedTest from "./EndpointSpeedTest";
@@ -46,6 +47,9 @@ interface GeminiFormFieldsProps {
   shouldShowModelField: boolean;
   model: string;
   onModelChange: (value: string) => void;
+  /** Antigravity 密钥卡：模型是上游模型 ID（config.model.custom） */
+  modelCustom?: boolean;
+  onModelCustomChange?: (custom: boolean) => void;
 
   // Speed Test Endpoints
   speedTestEndpoints: EndpointCandidate[];
@@ -73,6 +77,8 @@ export function GeminiFormFields({
   shouldShowModelField,
   model,
   onModelChange,
+  modelCustom = false,
+  onModelCustomChange,
   speedTestEndpoints,
 }: GeminiFormFieldsProps) {
   const { t } = useTranslation();
@@ -212,13 +218,29 @@ export function GeminiFormFields({
             value={model}
             onChange={onModelChange}
             placeholder={
-              appId === "agy" && !apiKey
+              appId === "agy" && !modelCustom
                 ? "Gemini 3.8 Flash (High)"
                 : "gemini-3.6-flash"
             }
             fetchedModels={fetchedModels}
             isLoading={isFetchingModels}
           />
+          {/* 只有密钥卡能用上游模型 ID；不靠字符规则猜，由用户明确标记 */}
+          {appId === "agy" && apiKey && onModelCustomChange && (
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-0.5">
+                <FormLabel>{t("provider.form.agy.customModel")}</FormLabel>
+                <HelpTip title={t("provider.form.agy.customModel")}>
+                  {t("provider.form.agy.customModelHelp")}
+                </HelpTip>
+              </div>
+              <Switch
+                checked={modelCustom}
+                onCheckedChange={onModelCustomChange}
+                aria-label={t("provider.form.agy.customModel")}
+              />
+            </div>
+          )}
         </div>
       )}
 

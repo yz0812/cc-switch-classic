@@ -228,7 +228,9 @@
     "form": {
       "agy": {
         "endpointHelp": "Leave empty for the Google API. Third-party endpoints must support the Gemini API.",
-        "modelHelp": "Select a built-in display name or enter an upstream model ID for an API key card.",
+        "modelHelp": "Select a built-in display name. To use an upstream model ID on an API key card, turn on \"Upstream model ID\" below.",
+        "customModel": "Upstream model ID",
+        "customModelHelp": "When on, the model is sent as the upstream model ID (for example gemini-3.6-flash) and added to agy as a custom model. When off, it is treated as an agy built-in display name. Routing and aggregation only include cards with this on.",
         "keyFieldsHint": "The model, key and endpoint are only used by \"Open Terminal\" and are never written to Antigravity's own settings.",
         "envFile": "Launcher environment variables",
         "envFileHint": "When agy is started from the card's \"Open Terminal\", CC Switch passes the API key and endpoint to that one agy process only and never writes them to a file. Other environment variables are not applied.",

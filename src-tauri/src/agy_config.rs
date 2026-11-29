@@ -104,6 +104,8 @@ struct AgyProjection {
     api_key: Option<String>,
     base_url: Option<String>,
     model: Option<String>,
+    /// 卡上明确标了 `config.model.custom`：模型是上游模型 ID，不是 agy 内置显示名。
+    custom_model: bool,
 }
 
 impl AgyProjection {
@@ -118,11 +120,22 @@ impl AgyProjection {
                 .map(str::to_string)
                 .or_else(|| env_string(env, "GEMINI_MODEL")),
         );
+        let custom_model = settings
+            .pointer("/config/model/custom")
+            .and_then(Value::as_bool)
+            == Some(true)
+            && model.as_deref().is_some_and(is_model_id);
         Self {
             api_key,
             base_url,
             model,
+            custom_model,
         }
+    }
+
+    /// 标成自定义的上游模型 ID；内置显示名为 `None`。
+    fn custom_model_id(&self) -> Option<&str> {
+        self.model.as_deref().filter(|_| self.custom_model)
     }
 
     /// 带 Key 才是第三方模式；地址必须和 Key 一起出现（`agy_direct` 已校验）。
@@ -145,11 +158,23 @@ pub(crate) fn has_managed_content(settings: &Value) -> bool {
     projection.api_key.is_some() || projection.base_url.is_some() || projection.model.is_some()
 }
 
+/// 卡上配置的模型（内置显示名或上游模型 ID）。
+pub(crate) fn model_of(settings: &Value) -> Option<String> {
+    AgyProjection::of(settings).model
+}
+
+/// 卡上标成自定义的上游模型 ID；没标或不是合法 ID 时为 `None`。
+pub(crate) fn custom_model_of(settings: &Value) -> Option<String> {
+    AgyProjection::of(settings)
+        .custom_model_id()
+        .map(str::to_string)
+}
+
 /// 私有目录里 `settings.json` 的补丁：Key 模式加上卡上的模型。
 fn key_profile_patch(projection: &AgyProjection) -> JsonPatch {
     let mut patch = model_patch(&projection.model);
     let entry = KeyPath::new(&["customModelsConfig", "customModels", "ccs-direct"]);
-    if let Some(id) = projection.model.as_deref().filter(|id| is_model_id(id)) {
+    if let Some(id) = projection.custom_model_id() {
         patch.set.push((entry, catalog_entry(id, id)));
     } else {
         patch.remove.push(entry);
@@ -237,7 +262,7 @@ pub(crate) fn prepare_launch(provider_id: &str, settings: &Value) -> Result<AgyL
     prepare_key_profile(&dir, key_profile_patch(&projection))?;
     Ok(AgyLaunch {
         gemini_dir: Some(dir),
-        model: projection.model.filter(|id| is_model_id(id)),
+        model: projection.custom_model_id().map(str::to_string),
         env: vec![
             ("GEMINI_API_KEY", projection.api_key.clone()),
             ("GOOGLE_GEMINI_BASE_URL", projection.base_url.clone()),
@@ -245,11 +270,14 @@ pub(crate) fn prepare_launch(provider_id: &str, settings: &Value) -> Result<AgyL
     })
 }
 
+/// 经本地网关启动：`model` 写进私有目录；`pass_model` 为真（自定义 ID 或聚合别名）时
+/// 也作为 `--model` 传给这次会话，内置显示名只写设置。
 pub(crate) fn routed_launch(
     dir: PathBuf,
     base: String,
     token: String,
     model: Option<String>,
+    pass_model: bool,
     catalog: Value,
 ) -> Result<AgyLaunch, AppError> {
     let mut patch = model_patch(&model);
@@ -260,7 +288,7 @@ pub(crate) fn routed_launch(
     prepare_key_profile(&dir, patch)?;
     Ok(AgyLaunch {
         gemini_dir: Some(dir),
-        model: model.filter(|id| is_model_id(id)),
+        model: model.filter(|id| pass_model && is_model_id(id)),
         env: vec![
             ("GEMINI_API_KEY", Some(token)),
             ("GOOGLE_GEMINI_BASE_URL", Some(base)),
@@ -614,6 +642,31 @@ mod tests {
         assert_eq!(doc["model"], "Gemini 3.1 Pro (High)");
         assert_eq!(doc["theme"], "dark");
         assert!(!serde_json::to_string(&doc).unwrap().contains("fixture"));
+    }
+
+    #[test]
+    fn only_marked_model_ids_become_a_custom_direct_model() {
+        let entry = |model: Value| {
+            let p =
+                projection(json!({"env":{"GEMINI_API_KEY":"fixture"},"config":{"model":model}}));
+            let doc = patched(
+                &key_profile_patch(&p),
+                r#"{"customModelsConfig":{"customModels":{"ccs-direct":{}}}}"#,
+            );
+            (
+                doc["customModelsConfig"]["customModels"]["ccs-direct"].clone(),
+                p.custom_model_id().map(str::to_string),
+            )
+        };
+        // 不加标记的单词名照旧当作内置显示名，不猜它是不是上游 ID。
+        assert_eq!(entry(json!({"name":"Flash"})), (Value::Null, None));
+        assert_eq!(
+            entry(json!({"name":"Gemini 3 Pro","custom":true})),
+            (Value::Null, None)
+        );
+        let (direct, id) = entry(json!({"name":"gemini-4-carbon","custom":true}));
+        assert_eq!(direct["modelId"], "gemini-4-carbon");
+        assert_eq!(id.as_deref(), Some("gemini-4-carbon"));
     }
 
     #[test]

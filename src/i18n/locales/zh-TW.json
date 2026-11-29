@@ -228,7 +228,9 @@
     "form": {
       "agy": {
         "endpointHelp": "留空使用 Google 預設 API。第三方位址須相容 Gemini API。",
-        "modelHelp": "可選擇內建模型顯示名稱，第三方金鑰卡也可填寫服務端模型 ID。",
+        "modelHelp": "選擇內建模型的顯示名稱；第三方金鑰卡要使用服務端模型 ID 時，請開啟下方的「上游模型 ID」。",
+        "customModel": "上游模型 ID",
+        "customModelHelp": "開啟後，模型以服務端模型 ID 送出（如 gemini-3.6-flash），並作為自訂模型加入 agy；關閉時按 agy 內建模型的顯示名稱處理。路由與聚合模式只收錄開啟此項的卡片。",
         "keyFieldsHint": "模型、Key 和位址都只在「開啟終端機」時使用，不寫進 Antigravity 自己的設定。",
         "envFile": "啟動環境變數",
         "envFileHint": "從卡片「開啟終端機」啟動 agy 時，CC Switch 只把 API Key 和請求位址傳給那一個 agy 行程，不寫進任何檔案。其他環境變數不會套用。",

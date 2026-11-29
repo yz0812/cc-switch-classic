@@ -61,4 +61,24 @@ describe("Gemini and Antigravity model configuration", () => {
     expect(result.current.geminiModel).toBe("json-model");
     expect(result.current.configError).not.toBe("");
   });
+
+  it("stores the agy upstream model ID flag beside the model name", () => {
+    const { result } = renderHook(() =>
+      useGeminiConfigState({ initialData, preferConfigModel: true }),
+    );
+    expect(result.current.geminiModelCustom).toBe(false);
+    act(() => result.current.handleGeminiModelCustomChange(true));
+    expect(result.current.geminiModelCustom).toBe(true);
+    act(() => result.current.handleGeminiModelChange("gemini-4-carbon"));
+    expect(JSON.parse(result.current.geminiConfig).model).toEqual({
+      name: "gemini-4-carbon",
+      temperature: 0.5,
+      custom: true,
+    });
+    act(() => result.current.handleGeminiModelCustomChange(false));
+    expect(result.current.geminiModelCustom).toBe(false);
+    expect(JSON.parse(result.current.geminiConfig).model).not.toHaveProperty(
+      "custom",
+    );
+  });
 });

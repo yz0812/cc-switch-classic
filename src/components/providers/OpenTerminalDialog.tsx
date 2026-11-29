@@ -201,7 +201,11 @@ export function terminalIsIsolated(
     return typeof value === "string" && value.trim() !== "";
   };
   if (appId === "agy") {
-    return provider.category !== "official" && filled("GEMINI_API_KEY");
+    // 与后端 agy_direct::is_official 同口径：Google 官方推广卡也走登录态
+    const official =
+      provider.category === "official" ||
+      provider.meta?.partnerPromotionKey === "google-official";
+    return !official && filled("GEMINI_API_KEY");
   }
   if (provider.category === "official") {
     return Boolean(

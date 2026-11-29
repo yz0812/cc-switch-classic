@@ -348,6 +348,12 @@ describe("App integration with MSW", () => {
         name: "API card",
         settingsConfig: { env: { GEMINI_API_KEY: "fixture" } },
       },
+      promo: {
+        id: "promo",
+        name: "Google promo card",
+        settingsConfig: { env: { GEMINI_API_KEY: "fixture" } },
+        meta: { partnerPromotionKey: "google-official" },
+      },
     });
     const { container } = renderApp(App);
     const list = await screen.findByTestId("provider-list");
@@ -366,6 +372,8 @@ describe("App integration with MSW", () => {
     );
     expect(list).toHaveTextContent("API card");
     expect(list).not.toHaveTextContent("Account card");
+    // 后端把 Google 官方推广卡当登录卡，网关模式下不能列出
+    expect(list).not.toHaveTextContent("Google promo card");
     fireEvent.click(
       within(modes).getByRole("button", { name: "mode.names.direct" }),
     );

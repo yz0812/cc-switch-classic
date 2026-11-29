@@ -103,4 +103,21 @@ describe("Antigravity model discovery", () => {
     );
     expect(onModelChange).toHaveBeenCalledWith("Gemini 3.8 Flash (Low)");
   });
+
+  it("marks upstream model IDs explicitly, only on API key cards", () => {
+    const onModelCustomChange = vi.fn();
+    const { rerender } = render(
+      <Harness onModelCustomChange={onModelCustomChange} />,
+    );
+    const toggle = screen.getByRole("switch", {
+      name: "provider.form.agy.customModel",
+    });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(onModelCustomChange).toHaveBeenCalledWith(true);
+    rerender(<Harness apiKey="" onModelCustomChange={onModelCustomChange} />);
+    expect(
+      screen.queryByRole("switch", { name: "provider.form.agy.customModel" }),
+    ).toBeNull();
+  });
 });
