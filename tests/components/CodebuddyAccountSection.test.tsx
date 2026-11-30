@@ -391,9 +391,7 @@ describe("CodebuddyAccountSection", () => {
     // 套餐在账号行第二行，额度行标签只写「积分」
     expect(await screen.findByText(/体验版/)).toBeInTheDocument();
     // 经典版额度默认按已用展示（与 WorkBuddy / Agy 一致）
-    expect(
-      screen.getByRole("meter", { name: "积分: 50" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("meter", { name: "积分: 50" })).toBeInTheDocument();
     expect(screen.getByText(/令牌待 CodeBuddy 续期/)).toBeInTheDocument();
     expect(mocks.quota).toHaveBeenCalledWith(
       "100@www.codebuddy.cn",

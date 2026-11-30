@@ -1,12 +1,7 @@
 import React from "react";
 import type { AppId } from "@/lib/api/types";
 import type { VisibleApps } from "@/types";
-import {
-  APP_IDS,
-  APP_IDS_WITH,
-  appHas,
-  type AppIdWith,
-} from "./appSpecs";
+import { APP_IDS, APP_IDS_WITH, appHas, type AppIdWith } from "./appSpecs";
 import {
   ClaudeIcon,
   CodexIcon,

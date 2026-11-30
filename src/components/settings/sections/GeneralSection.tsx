@@ -82,9 +82,7 @@ export function GeneralSection({
               key={language.id}
               type="button"
               size="sm"
-              variant={
-                settings.language === language.id ? "default" : "ghost"
-              }
+              variant={settings.language === language.id ? "default" : "ghost"}
               aria-pressed={settings.language === language.id}
               onClick={() => void onAutoSave({ language: language.id })}
               className="min-w-[96px]"

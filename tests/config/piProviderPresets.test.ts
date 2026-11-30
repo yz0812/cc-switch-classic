@@ -89,7 +89,6 @@ describe("Pi provider presets", () => {
     });
   });
 
-
   // #7859: 官方 V4.1 Flash 识图；2026-10-25 起官方预设只留 Flash
   it("declares image input for official DeepSeek V4.1 Flash", () => {
     const models =

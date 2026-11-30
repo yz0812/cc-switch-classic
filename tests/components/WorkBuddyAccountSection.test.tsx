@@ -327,9 +327,9 @@ describe("WorkBuddyAccountSection", () => {
       renderWithClient(<WorkBuddyAccountSection />);
 
       // 经典版行尾常驻「重新登录」，过期的行另外有红色说明
-      expect(
-        screen.getAllByRole("button", { name: "重新登录" }),
-      ).toHaveLength(2);
+      expect(screen.getAllByRole("button", { name: "重新登录" })).toHaveLength(
+        2,
+      );
       await userEvent.click(
         within(row("Alice")).getByRole("button", { name: "重新登录" }),
       );
@@ -352,9 +352,9 @@ describe("WorkBuddyAccountSection", () => {
       renderWithClient(<WorkBuddyAccountSection />);
 
       // 每行都能直接重新登录，不藏在菜单里
-      expect(
-        screen.getAllByRole("button", { name: "重新登录" }),
-      ).toHaveLength(2);
+      expect(screen.getAllByRole("button", { name: "重新登录" })).toHaveLength(
+        2,
+      );
       await userEvent.click(
         within(row("u-1")).getByRole("button", { name: "重新登录" }),
       );

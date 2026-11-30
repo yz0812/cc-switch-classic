@@ -8,10 +8,7 @@ import {
   type Language,
 } from "@/i18n/languages";
 import type { Settings } from "@/types";
-import {
-  sanitizeDir,
-  sanitizeDirectoryFields,
-} from "@/config/directoryApps";
+import { sanitizeDir, sanitizeDirectoryFields } from "@/config/directoryApps";
 
 export const DIRECTORY_KEYS = [
   "claudeConfigDir",

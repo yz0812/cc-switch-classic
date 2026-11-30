@@ -1014,66 +1014,67 @@ function ToolCard({
   ) : null;
 
   // 没装、也没在卸载时没有可做的操作，就不出卡片菜单
-  const menu = canUninstall || busyAction === "uninstall" ? (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="quiet"
-          size="icon-compact"
-          className="h-8 w-8"
-          aria-label={t("appPage.moreActions", {
-            name: toolDisplayName(tool),
-          })}
-          disabled={busyAction === "uninstall"}
-          aria-busy={busyAction === "uninstall"}
-        >
-          {busyAction === "uninstall" ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} />
-          )}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[200px]">
-        {(sourceLabel || defaultInstall) && (
-          <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-            <span className="text-caption text-fg-2">
-              {t("appsPage.sourceAndPath")}
-            </span>
-            <span className="font-mono text-caption text-fg-1">
-              {sourceLabel ?? t("common.unknown")}
-            </span>
-            {defaultInstall && (
-              <span
-                className="max-w-[280px] truncate font-mono text-caption text-fg-2"
-                title={defaultInstall.path}
-              >
-                {defaultInstall.path}
-              </span>
+  const menu =
+    canUninstall || busyAction === "uninstall" ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="quiet"
+            size="icon-compact"
+            className="h-8 w-8"
+            aria-label={t("appPage.moreActions", {
+              name: toolDisplayName(tool),
+            })}
+            disabled={busyAction === "uninstall"}
+            aria-busy={busyAction === "uninstall"}
+          >
+            {busyAction === "uninstall" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} />
             )}
-          </DropdownMenuLabel>
-        )}
-        <DropdownMenuItem onSelect={onOpenInstallCommands}>
-          {t("appsPage.manualCommands")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onOpenUninstallCommands}>
-          {t("settings.manualUninstallCommands")}
-        </DropdownMenuItem>
-        {canUninstall && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={onUninstall}
-              className="text-danger-text focus:text-danger-text"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              {t("settings.toolUninstall")}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  ) : null;
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-[200px]">
+          {(sourceLabel || defaultInstall) && (
+            <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+              <span className="text-caption text-fg-2">
+                {t("appsPage.sourceAndPath")}
+              </span>
+              <span className="font-mono text-caption text-fg-1">
+                {sourceLabel ?? t("common.unknown")}
+              </span>
+              {defaultInstall && (
+                <span
+                  className="max-w-[280px] truncate font-mono text-caption text-fg-2"
+                  title={defaultInstall.path}
+                >
+                  {defaultInstall.path}
+                </span>
+              )}
+            </DropdownMenuLabel>
+          )}
+          <DropdownMenuItem onSelect={onOpenInstallCommands}>
+            {t("appsPage.manualCommands")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onOpenUninstallCommands}>
+            {t("settings.manualUninstallCommands")}
+          </DropdownMenuItem>
+          {canUninstall && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={onUninstall}
+                className="text-danger-text focus:text-danger-text"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t("settings.toolUninstall")}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : null;
 
   return (
     <div data-tool-row={TOOL_APP_IDS[tool]} className={CARD_CLASS}>

@@ -111,23 +111,26 @@ describe("useSettingsForm Hook", () => {
     ["ko", "zh"],
     ["ru", "zh"],
     ["de", "zh"],
-  ])("normalizes unsupported server language %s to %s", async (language, expected) => {
-    useSettingsQueryMock.mockReturnValue({
-      data: { language },
-      isLoading: false,
-    });
-    const { result } = renderHook(() => useSettingsForm());
-    await waitFor(() =>
-      expect(result.current.settings?.language).toBe(expected),
-    );
-    expect(result.current.initialLanguage).toBe(expected);
-    if (expected === "zh") {
-      // 当前界面已是中文，不需要再切一次
-      expect(changeLanguageSpy).not.toHaveBeenCalledWith(language);
-    } else {
-      expect(changeLanguageSpy).toHaveBeenCalledWith(expected);
-    }
-  });
+  ])(
+    "normalizes unsupported server language %s to %s",
+    async (language, expected) => {
+      useSettingsQueryMock.mockReturnValue({
+        data: { language },
+        isLoading: false,
+      });
+      const { result } = renderHook(() => useSettingsForm());
+      await waitFor(() =>
+        expect(result.current.settings?.language).toBe(expected),
+      );
+      expect(result.current.initialLanguage).toBe(expected);
+      if (expected === "zh") {
+        // 当前界面已是中文，不需要再切一次
+        expect(changeLanguageSpy).not.toHaveBeenCalledWith(language);
+      } else {
+        expect(changeLanguageSpy).toHaveBeenCalledWith(expected);
+      }
+    },
+  );
 
   it("should support japanese language preference from server data", async () => {
     useSettingsQueryMock.mockReturnValue({

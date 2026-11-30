@@ -112,7 +112,9 @@ describe("ClaudeOfficialSection", () => {
     expect(screen.queryByText("默认")).not.toBeInTheDocument();
 
     // 我方形态：行尾常驻「× 移除」，凭据有效时不给「重新登录」，也没有行级 ⋯ 菜单
-    expect(screen.getByRole("button", { name: "移除账号" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "移除账号" }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "设为默认" }),
     ).not.toBeInTheDocument();

@@ -48,10 +48,7 @@ import {
 } from "@/components/settings/SettingsLayout";
 import type { AppMode } from "@/types/proxy";
 import { cn } from "@/lib/utils";
-import {
-  ROUTE_MODE_APP_IDS,
-  type AppIdWith,
-} from "@/config/appSpecs";
+import { ROUTE_MODE_APP_IDS, type AppIdWith } from "@/config/appSpecs";
 
 interface RoutingSectionProps {
   /** 「前往」打开这个应用的供应商页 */

@@ -104,7 +104,8 @@ function duplicateKeys(raw: string): string[] {
     const m = line.match(/^(\s*)"([^"]+)":\s*(\{)?/);
     if (!m) continue;
     const indent = m[1].length;
-    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    while (stack.length && stack[stack.length - 1].indent >= indent)
+      stack.pop();
     const path = [...stack.map((s) => s.key), m[2]].join(".");
     if (m[3]) {
       stack.push({ indent, key: m[2] });
@@ -123,10 +124,15 @@ describe("locale raw text hygiene", () => {
     ["ja", ja],
   ] as const;
 
-  it.each(locales.map(([name]) => name))("%s.json has no duplicate keys", (name) => {
-    // vitest 转换后 import.meta.url 不是真实文件路径，按仓库根解析
-    const raw = readFileSync(resolve(process.cwd(), `src/i18n/locales/${name}.json`), "utf8");
-    expect(duplicateKeys(raw)).toEqual([]);
-  });
+  it.each(locales.map(([name]) => name))(
+    "%s.json has no duplicate keys",
+    (name) => {
+      // vitest 转换后 import.meta.url 不是真实文件路径，按仓库根解析
+      const raw = readFileSync(
+        resolve(process.cwd(), `src/i18n/locales/${name}.json`),
+        "utf8",
+      );
+      expect(duplicateKeys(raw)).toEqual([]);
+    },
+  );
 });
-

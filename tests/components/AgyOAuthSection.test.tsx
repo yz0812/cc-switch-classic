@@ -173,7 +173,11 @@ describe("AgyOAuthSection", () => {
     expect(auth.addAccount).toHaveBeenCalledTimes(1);
 
     await userEvent.click(
-      within(screen.getByText("b@example.com").closest('div[class*="min-h-"]') as HTMLElement).getByRole("button", {
+      within(
+        screen
+          .getByText("b@example.com")
+          .closest('div[class*="min-h-"]') as HTMLElement,
+      ).getByRole("button", {
         name: "切换 agy 到这个账号",
       }),
     );

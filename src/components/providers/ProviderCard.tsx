@@ -645,64 +645,67 @@ export function ProviderCard({
               )}
             </div>
 
-          {isCodebuddyOfficial ? (
-            <CodebuddyOfficialAccountLine
-              provider={provider}
-              accountId={codebuddyAccountId}
-              manualNote={manualNote}
-              onEdit={onEdit}
-            />
-          ) : appId === "workbuddy" && isWorkBuddyOfficial(provider) ? (
-            <WorkBuddyOfficialAccountLine provider={provider} onEdit={onEdit} />
-          ) : codexOfficialIdentity === "native_login" ? (
-            <div className="mt-0.5 flex min-w-0 items-center gap-2 text-caption text-fg-2">
-              <span className="min-w-0 truncate" title={manualNote}>
-                {manualNote ??
-                  t("codex.followCodexLoginDescription", {
-                    defaultValue: "账号会随 Codex CLI 当前登录变化",
-                  })}
-              </span>
-              {planSuffix()}
-            </div>
-          ) : isCodexOauth ? (
-            <CodexOauthAccountLine
-              provider={provider}
-              accountId={managedCodexAccountId}
-              manualNote={manualNote}
-              planSuffix={planSuffix()}
-              onEdit={onEdit}
-            />
-          ) : grokBoundAccountId ? (
-            <GrokBoundAccountLine
-              accountId={grokBoundAccountId}
-              providerName={provider.name}
-              note={manualNote}
-              plan={subtitlePlan}
-            />
-          ) : claudeBoundAccountId ? (
-            <ClaudeBoundAccountLine
-              accountId={claudeBoundAccountId}
-              providerName={provider.name}
-              note={manualNote}
-              showPlan={usageEnabled}
-            />
-          ) : canShowAgyAccount ? (
-            <AgyOfficialSubtitle
-              boundAccountId={agyBoundAccountId}
-              agyModel={agyModel}
-              planSuffix={planSuffix("-ms-0.5")}
-              fallback={oauthSubtitle}
-            />
-          ) : agyModel ? (
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-caption text-fg-2">
-              <span className="min-w-0 truncate" title={agyModel}>
-                {agyModel}
-              </span>
-              {planSuffix("-ms-0.5")}
-            </div>
-          ) : (
-            oauthSubtitle
-          )}
+            {isCodebuddyOfficial ? (
+              <CodebuddyOfficialAccountLine
+                provider={provider}
+                accountId={codebuddyAccountId}
+                manualNote={manualNote}
+                onEdit={onEdit}
+              />
+            ) : appId === "workbuddy" && isWorkBuddyOfficial(provider) ? (
+              <WorkBuddyOfficialAccountLine
+                provider={provider}
+                onEdit={onEdit}
+              />
+            ) : codexOfficialIdentity === "native_login" ? (
+              <div className="mt-0.5 flex min-w-0 items-center gap-2 text-caption text-fg-2">
+                <span className="min-w-0 truncate" title={manualNote}>
+                  {manualNote ??
+                    t("codex.followCodexLoginDescription", {
+                      defaultValue: "账号会随 Codex CLI 当前登录变化",
+                    })}
+                </span>
+                {planSuffix()}
+              </div>
+            ) : isCodexOauth ? (
+              <CodexOauthAccountLine
+                provider={provider}
+                accountId={managedCodexAccountId}
+                manualNote={manualNote}
+                planSuffix={planSuffix()}
+                onEdit={onEdit}
+              />
+            ) : grokBoundAccountId ? (
+              <GrokBoundAccountLine
+                accountId={grokBoundAccountId}
+                providerName={provider.name}
+                note={manualNote}
+                plan={subtitlePlan}
+              />
+            ) : claudeBoundAccountId ? (
+              <ClaudeBoundAccountLine
+                accountId={claudeBoundAccountId}
+                providerName={provider.name}
+                note={manualNote}
+                showPlan={usageEnabled}
+              />
+            ) : canShowAgyAccount ? (
+              <AgyOfficialSubtitle
+                boundAccountId={agyBoundAccountId}
+                agyModel={agyModel}
+                planSuffix={planSuffix("-ms-0.5")}
+                fallback={oauthSubtitle}
+              />
+            ) : agyModel ? (
+              <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-caption text-fg-2">
+                <span className="min-w-0 truncate" title={agyModel}>
+                  {agyModel}
+                </span>
+                {planSuffix("-ms-0.5")}
+              </div>
+            ) : (
+              oauthSubtitle
+            )}
           </div>
         </div>
 

@@ -90,11 +90,7 @@ const renderDialog = async (
   const result = render(
     <QueryClientProvider client={client}>
       <Suspense fallback={<div data-testid="loading">loading</div>}>
-        <SettingsPage
-          section="data"
-          onOpenApp={() => {}}
-          {...props}
-        />
+        <SettingsPage section="data" onOpenApp={() => {}} {...props} />
       </Suspense>
     </QueryClientProvider>,
   );
