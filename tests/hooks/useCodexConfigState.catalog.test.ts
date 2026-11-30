@@ -9,8 +9,8 @@ import { useCodexConfigState } from "@/components/providers/forms/hooks/useCodex
 // 注意：initialData 必须是稳定引用（hook 的 init effect 依赖 [initialData]）。
 // 写成内联字面量会每次 re-render 产生新引用 → effect 反复 setState → 死循环 OOM。
 describe("useCodexConfigState catalog load", () => {
-  it.each([undefined, true, false])(
-    "preserves the Fast preference %s, defaulting to enabled",
+  it.each([undefined, true])(
+    "migrates the legacy Fast preference %s to a per-row fast",
     (keep) => {
       const initialData = {
         settingsConfig: {
@@ -23,9 +23,28 @@ describe("useCodexConfigState catalog load", () => {
         },
       };
       const { result } = renderHook(() => useCodexConfigState({ initialData }));
-      expect(result.current.codexOfficialSpeedTiers).toBe(keep !== false);
+      // 卡级开关已由逐行 Fast 取代：旧卡缺省或显式开启时给 GPT 行补 fast。
+      expect(result.current.codexCatalogModels[0]).toMatchObject({
+        model: "gpt-5.5",
+        fast: true,
+      });
     },
   );
+
+  it("leaves rows untouched when the legacy Fast preference was explicitly off", () => {
+    const initialData = {
+      settingsConfig: {
+        auth: {},
+        config: "",
+        modelCatalog: {
+          models: [{ model: "gpt-5.5" }],
+          officialSpeedTiers: false,
+        },
+      },
+    };
+    const { result } = renderHook(() => useCodexConfigState({ initialData }));
+    expect(result.current.codexCatalogModels[0].fast).toBeUndefined();
+  });
 
   it("preserves native-profile hidden fields (camelCase, DB SSOT)", () => {
     const initialData = {

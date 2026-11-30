@@ -809,7 +809,7 @@ function AccountRow({
           type="button"
           variant="ghost"
           size="compact"
-          disabled={settingDefault}
+          disabled={settingDefault || busy}
           onClick={() => onSetDefault(account.id)}
         >
           {setDefaultLabel ??
