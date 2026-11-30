@@ -100,6 +100,18 @@ const TITLE_THEMES: Record<AppType | "all", TitleTheme> = {
     accent: "text-blue-600 dark:text-blue-400",
     iconBg: "bg-blue-500/10",
   },
+  workbuddy: {
+    accent: "text-teal-600 dark:text-teal-400",
+    iconBg: "bg-teal-500/10",
+  },
+  codebuddy: {
+    accent: "text-blue-600 dark:text-blue-400",
+    iconBg: "bg-blue-500/10",
+  },
+  zcode: {
+    accent: "text-violet-600 dark:text-violet-400",
+    iconBg: "bg-violet-500/10",
+  },
 };
 
 /**

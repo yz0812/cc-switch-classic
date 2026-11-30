@@ -119,15 +119,14 @@ describe("formatUsageTrendTickLabel", () => {
 });
 
 describe("formatUsageTrendTokenTickLabel", () => {
-  // cjkThousandUnits 只认精确 zh/zh-*/ja/ja-*；zhb/jam 这类伪造变体落进 Intl 的
-  // 默认 locale 回退——本机默认 zh、CI 默认 en，输出随运行环境变，任何固定字符串
-  // 断言都是环境骰子（本机假绿 / CI 红）。这里锁定真实契约：未知变体 = 纯 Intl
-  // compact（与显式构造的同一格式化结果恒等），不额外套 CJK 单位。
+  // cjkThousandUnits 只认精确 zh/zh-*/ja/ja-*；zhb/jam 这类伪造变体会先被
+  // supportedLocalesOf 过滤掉，classic 明确退回 en-US（不让 Intl 隐式跟随系统语言）。
+  // 所以这里的契约是：未知变体 = 英文 Intl compact，不额外套 CJK 单位。
   it.each(["zhb", "jam"])(
     "falls back to plain Intl compact units for %s",
     (locale) => {
       const formatter = createUsageTrendTokenTickFormatter(locale);
-      const expected = new Intl.NumberFormat(locale, {
+      const expected = new Intl.NumberFormat("en-US", {
         notation: "compact",
         compactDisplay: "short",
         maximumFractionDigits: 1,
@@ -135,6 +134,7 @@ describe("formatUsageTrendTokenTickLabel", () => {
       expect(formatUsageTrendTokenTickLabel(50_000_000, formatter)).toBe(
         expected,
       );
+      expect(formatUsageTrendTokenTickLabel(50_000_000, formatter)).toBe("50M");
     },
   );
 

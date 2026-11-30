@@ -13,6 +13,7 @@ import type {
   SkillRepoFailure,
   SkillUpdateInfo,
 } from "@/lib/api/skills";
+import { waitForOverlayTransition } from "../utils/overlayTransition";
 
 const m = vi.hoisted(() => ({
   scanUnmanaged: vi.fn(),
@@ -25,6 +26,7 @@ const m = vi.hoisted(() => ({
   restoreBackup: vi.fn(),
   checkUpdates: vi.fn(),
   updateSkill: vi.fn(),
+  resync: vi.fn(),
   refetchBackups: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
@@ -65,6 +67,7 @@ vi.mock("@/hooks/useSkills", () => ({
     isError: false,
     refetch: vi.fn(),
   }),
+  useRefreshLocalSkillMetadata: () => ({}),
   useSkillBackups: () => ({
     data: m.backups,
     refetch: m.refetchBackups,
@@ -113,6 +116,8 @@ vi.mock("@/hooks/useSkills", () => ({
     mutateAsync: m.updateSkill,
     isPending: false,
   }),
+  useResyncSkillsToApps: () => ({ mutateAsync: m.resync, isPending: false }),
+  useIsResyncingSkills: () => false,
   useDiscoverableSkills: () => ({ data: m.discoverable, refetch: vi.fn() }),
   useRefreshDiscoverableSkills: () => vi.fn(),
   useDiscoverableSkillsFailures: () => ({ data: [] }),
@@ -121,6 +126,11 @@ vi.mock("@/hooks/useSkills", () => ({
       ? [{ owner: "owner", name: "repo", branch: "main", enabled: true }]
       : [],
     refetch: vi.fn(),
+  }),
+  useSkillRepoTokens: () => ({ data: { hosts: [], secureStorage: true } }),
+  useSkillRepoTokenActions: () => ({
+    setToken: vi.fn(),
+    deleteToken: vi.fn(),
   }),
   useAddSkillRepo: () => ({ mutateAsync: vi.fn() }),
   useRemoveSkillRepo: () => ({ mutateAsync: vi.fn() }),
@@ -166,6 +176,12 @@ const renderPanel = (
 const columns = () =>
   screen.getAllByRole("button", { name: /appMatrix.columnAria/ });
 
+async function openMenu(trigger: string, item: string) {
+  await waitForOverlayTransition();
+  await userEvent.click(screen.getByRole("button", { name: trigger }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+}
+
 describe("UnifiedSkillsPanel", () => {
   beforeEach(() => {
     m.installed = [];
@@ -198,6 +214,7 @@ describe("UnifiedSkillsPanel", () => {
       .mockReset()
       .mockResolvedValue({ data: { updates: [], failures: [] } });
     m.installFromZip.mockReset();
+    m.resync.mockReset().mockResolvedValue([]);
     m.updateSkill
       .mockReset()
       .mockImplementation(async (id: string) => makeSkill({ id }));
@@ -1045,7 +1062,8 @@ describe("UnifiedSkillsPanel", () => {
 
   it("imports with apps chosen from where each Skill was found", async () => {
     m.installed = [makeSkill()];
-    m.visibleApps = ["claude", "codex", "grokbuild", "pi"];
+    m.visibleApps = ["claude", "codex", "grokbuild", "zcode", "pi"];
+
     m.importSkills.mockResolvedValueOnce([makeSkill({ id: "shared" })]);
     renderPanel();
     await userEvent.click(
@@ -1057,6 +1075,10 @@ describe("UnifiedSkillsPanel", () => {
     // Pi 按目录判断，导入时不提供勾选
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByText("Pi")).not.toBeInTheDocument();
+    // 手动加勾的应用也要带进去（ZCode 曾被漏写，勾了不生效）
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", { name: "ZCode" }),
+    );
     await userEvent.click(
       within(dialog).getByRole("button", { name: "skillsPage.import.submit" }),
     );
@@ -1075,12 +1097,28 @@ describe("UnifiedSkillsPanel", () => {
           pi: false,
           mcode: false,
           kimi: false,
+          codebuddy: false,
           dsh: false,
+          workbuddy: false,
           agy: false,
           copilot: false,
+          zcode: true,
         },
       },
     ]);
+  });
+
+  it("resyncs Skills to the apps straight from the more menu", async () => {
+    m.installed = [makeSkill({ apps: { claude: true } })];
+    m.resync.mockResolvedValue([{ app: "claude", ok: true, failedSkills: [] }]);
+    renderPanel();
+    await openMenu("skills.moreActions", "skills.storageSheet.resync");
+    await waitFor(() => expect(m.resync).toHaveBeenCalledTimes(1));
+    expect(m.toastSuccess).toHaveBeenCalledWith(
+      "skills.storageSheet.resyncDone",
+      { closeButton: true },
+    );
+    expect(screen.queryByTestId("storage-sheet")).not.toBeInTheDocument();
   });
 
   it("closes the backup dialog and reports an explicit refresh failure", async () => {

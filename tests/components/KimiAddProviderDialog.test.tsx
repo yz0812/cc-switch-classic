@@ -140,9 +140,7 @@ describe("Kimi account entry in the add-provider dialog", () => {
     const { onSubmit } = setup();
     const group = await openAuthCenter();
     // 先选登录区域，再在选择块里点登录
-    fireEvent.click(
-      within(group).getByRole("button", { name: "添加账号" }),
-    );
+    fireEvent.click(within(group).getByRole("button", { name: "添加账号" }));
     fireEvent.click(
       within(group).getByRole("button", { name: "kimi.oauth.signIn" }),
     );
@@ -173,12 +171,10 @@ describe("Kimi account entry in the add-provider dialog", () => {
       primaryHidden: false,
     });
     const { onSubmit, onOpenChange } = setup();
-    const group = await openAuthCenter();
+    await openAuthCenter();
     // 第三版形态：「使用此账号」直显在账号行上
     fireEvent.click(
-      await within(group).findByRole("button", {
-        name: "kimi.oauth.useAccount",
-      }),
+      await screen.findByRole("button", { name: "切换 Kimi 到这个账号" }),
     );
     await waitFor(() =>
       expect(kimiOAuthApi.useAccount).toHaveBeenCalledWith(account.id),

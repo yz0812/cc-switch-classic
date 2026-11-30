@@ -154,9 +154,10 @@ const setupZetaSession = (word = "zeta") => {
 
 describe("SessionManagerPage", () => {
   beforeEach(() => {
-    // 分桶按自然日进行：固定时钟到当日 12:00，避免 00:00-01:00 运行时 now-1h 的会话落入「昨天」桶
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(new Date().setHours(12, 0, 0, 0)));
+    // 固定在本地时间的中午：会话时间都是「现在往前几小时」，凌晨跑时会跨到昨天，
+    // 「按时间」分组就不稳定。只假 Date 且照常走时，计时器保持真实。
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
     toastSuccessMock.mockReset();
     toastErrorMock.mockReset();
     platform.mac = false;
@@ -252,6 +253,10 @@ describe("SessionManagerPage", () => {
     setSessionFixtures(sessions, messages);
     // 正文搜索默认关闭；大多数用例要连正文一起搜，先打开，默认关闭的行为单独测
     setSettings({ sessionContentSearchEnabled: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("shows Oh My Pi sessions from its app and in the all-apps filter", async () => {
@@ -387,141 +392,6 @@ describe("SessionManagerPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("collapses project groups and disables that action while search expands them", async () => {
-    renderPage("codex");
-    await screen.findByText("Alpha Session");
-    const collapse = screen.getByRole("button", {
-      name: "sessionManager.collapseAllGroups",
-    });
-    fireEvent.click(collapse);
-    expect(
-      within(sessionList()).queryByText("Alpha Session"),
-    ).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole("textbox", { name: "搜索会话" }), {
-      target: { value: "Alpha" },
-    });
-    expect(collapse).toBeDisabled();
-    expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    fireEvent.change(screen.getByRole("textbox", { name: "搜索会话" }), {
-      target: { value: "" },
-    });
-    expect(collapse).toBeEnabled();
-  });
-
-  it("switches to all apps and to time buckets", async () => {
-    renderPage("codex");
-    await screen.findByText("Alpha Session");
-
-    await openAppMenu();
-    const menu = await screen.findByRole("menu");
-    const items = within(menu).getAllByRole("menuitemradio");
-    // 全部应用 + 14 个来源，按会话数从多到少
-    expect(items).toHaveLength(15);
-    expect(items[0]).toHaveTextContent("全部应用5");
-    expect(items[1]).toHaveTextContent("Codex3");
-    expect(items[items.length - 1]).toHaveTextContent("无会话");
-    await userEvent.click(items[0]);
-
-    expect(await screen.findByText("Claude Session")).toBeInTheDocument();
-    expect(screen.getByText("Codex 2")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "按时间" }));
-    expect(
-      within(sessionList()).getByRole("heading", { name: "今天" }),
-    ).toBeInTheDocument();
-    expect(
-      within(sessionList()).getByRole("heading", { name: "更早" }),
-    ).toBeInTheDocument();
-  });
-
-  it("only offers apps that are shown in the sidebar", async () => {
-    setSettings({
-      visibleApps: {
-        claude: true,
-        "claude-desktop": true,
-        codex: true,
-        gemini: false,
-        grokbuild: false,
-        opencode: false,
-        openclaw: false,
-        hermes: false,
-        pi: false,
-        mcode: false,
-        kimi: false,
-        dsh: false,
-        agy: false,
-        omp: false,
-        copilot: false,
-      },
-    });
-    renderPage("codex");
-    await screen.findByText("Alpha Session");
-    await waitFor(async () => {
-      await openAppMenu();
-      const menu = await screen.findByRole("menu");
-      expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(3);
-    });
-    const menu = screen.getByRole("menu");
-    expect(within(menu).queryByText("Hermes")).not.toBeInTheDocument();
-    // 隐藏应用的会话也不计入「全部应用」
-    expect(within(menu).getAllByRole("menuitemradio")[0]).toHaveTextContent(
-      "全部应用4",
-    );
-  });
-
-  it("shows the Claude Desktop note when coming from Claude Desktop", async () => {
-    renderPage("claude", { fromApp: "claude-desktop" });
-    expect(
-      await screen.findByText(
-        "Claude Desktop 没有单独的会话记录，这里显示 Claude Code 的会话。",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("filters by search and offers to clear an empty search", async () => {
-    renderPage("codex");
-    await screen.findByText("Alpha Session");
-
-    const search = screen.getByRole("textbox", { name: "搜索会话" });
-    fireEvent.change(search, { target: { value: "Beta" } });
-    await waitFor(() =>
-      expect(screen.queryByText("Alpha Session")).not.toBeInTheDocument(),
-    );
-    expect(screen.getByText("Beta")).toBeInTheDocument();
-
-    fireEvent.change(search, { target: { value: "zzz" } });
-    expect(
-      await screen.findByText("没有会话的标题、目录或消息正文包含“zzz”"),
-    ).toBeInTheDocument();
-    // 已开启正文搜索时不再提供开启入口
-    expect(
-      screen.queryByRole("button", { name: "搜索消息正文" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("开启后会在本地为消息正文建立索引"),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "清除搜索" }));
-    expect(await screen.findByText("Alpha Session")).toBeInTheDocument();
-  });
-
-  it("finds sessions by message text and opens the reader at the match", async () => {
-    renderPage("codex");
-    await screen.findByText("Alpha Session");
-
-    fireEvent.change(screen.getByRole("textbox", { name: "搜索会话" }), {
-      target: { value: "const a" },
-    });
-
-    // 标题和摘要里都没有这个词，只有正文命中
-    expect(await screen.findByText(/^正文：/)).toBeInTheDocument();
-    expect(screen.queryByText("Beta Session")).not.toBeInTheDocument();
-
-    openRow("Alpha Session");
-    expect(
-      await screen.findByRole("textbox", { name: "查找内容" }),
-    ).toHaveValue("const a");
-  });
-
   it("jumps to the message behind the content hit, not the first match", async () => {
     const searchSpy = setupZetaSession();
     renderPage("codex");
@@ -637,8 +507,6 @@ describe("SessionManagerPage", () => {
   });
 
   it("syncs the text index again when an unchanged list is refreshed", async () => {
-    // beforeEach 冻结了 Date：refetch 后 dataUpdatedAt 要靠真实时钟前进才会变化，先解冻
-    vi.useRealTimers();
     const sync = vi.spyOn(sessionsApi, "syncContentIndex");
     renderPage("codex");
     await screen.findByText("Alpha Session");
@@ -670,11 +538,11 @@ describe("SessionManagerPage", () => {
   });
 
   it("reports a text index failure instead of claiming there are no matches", async () => {
-    const searchSpy = vi.spyOn(sessionsApi, "searchContent").mockResolvedValue({
-      hits: [],
-      status: { running: false, processed: 1, total: 1 },
-      error: "Session index error: database disk image is malformed",
-    });
+    const searchSpy = vi
+      .spyOn(sessionsApi, "searchContent")
+      .mockRejectedValue(
+        "Session index error: database disk image is malformed",
+      );
     renderPage("codex");
     await screen.findByText("Alpha Session");
 
@@ -682,7 +550,7 @@ describe("SessionManagerPage", () => {
       target: { value: "const a" },
     });
 
-    // 索引读不出来时不能声称「没有会话包含…」，要说明正文搜索失败
+    // 索引读不出来时不能声称「没有会话包含…」
     expect(
       await screen.findByText(
         "正文搜索失败，暂时只能按标题、目录和首末消息查找",
@@ -692,6 +560,34 @@ describe("SessionManagerPage", () => {
       screen.queryByText("没有会话的标题、目录或消息正文包含“const a”"),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
+    searchSpy.mockRestore();
+  });
+
+  it("keeps title matches and explains the partial result when only text search fails", async () => {
+    // 标题命中照常列出：正文索引坏了不该把整个搜索变成失败
+    const searchSpy = vi
+      .spyOn(sessionsApi, "searchContent")
+      .mockRejectedValue(
+        "Session index error: database disk image is malformed",
+      );
+    renderPage("codex");
+    await screen.findByText("Alpha Session");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "搜索会话" }), {
+      target: { value: "Alpha" },
+    });
+
+    expect(
+      await screen.findByText(
+        "正文搜索失败，暂时只能按标题、目录和首末消息查找",
+      ),
+    ).toBeInTheDocument();
+    // 标题命中仍在列表里（不是空状态），提示里带上具体原因
+    expect(
+      within(sessionList()).getAllByRole("button", { name: /Alpha Session/ })
+        .length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/malformed/)).toBeInTheDocument();
     searchSpy.mockRestore();
   });
 
@@ -728,6 +624,144 @@ describe("SessionManagerPage", () => {
     ).not.toBeInTheDocument();
     sync.mockRestore();
     save.mockRestore();
+  });
+
+  it("collapses project groups and disables that action while search expands them", async () => {
+    renderPage("codex");
+    await screen.findByText("Alpha Session");
+    const collapse = screen.getByRole("button", {
+      name: "sessionManager.collapseAllGroups",
+    });
+    fireEvent.click(collapse);
+    expect(
+      within(sessionList()).queryByText("Alpha Session"),
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "搜索会话" }), {
+      target: { value: "Alpha" },
+    });
+    expect(collapse).toBeDisabled();
+    expect(await screen.findByText("Alpha")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "搜索会话" }), {
+      target: { value: "" },
+    });
+    expect(collapse).toBeEnabled();
+  });
+
+  it("switches to all apps and to time buckets", async () => {
+    renderPage("codex");
+    await screen.findByText("Alpha Session");
+
+    await openAppMenu();
+    const menu = await screen.findByRole("menu");
+    const items = within(menu).getAllByRole("menuitemradio");
+    // 全部应用 + 17 个来源，按会话数从多到少
+    expect(items).toHaveLength(18);
+    expect(items[0]).toHaveTextContent("全部应用5");
+    expect(items[1]).toHaveTextContent("Codex3");
+    expect(items[items.length - 1]).toHaveTextContent("无会话");
+    await userEvent.click(items[0]);
+
+    expect(await screen.findByText("Claude Session")).toBeInTheDocument();
+    expect(screen.getByText("Codex 2")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "按时间" }));
+    expect(
+      within(sessionList()).getByRole("heading", { name: "今天" }),
+    ).toBeInTheDocument();
+    expect(
+      within(sessionList()).getByRole("heading", { name: "更早" }),
+    ).toBeInTheDocument();
+  });
+
+  it("only offers apps that are shown in the sidebar", async () => {
+    setSettings({
+      visibleApps: {
+        claude: true,
+        "claude-desktop": true,
+        codex: true,
+        gemini: false,
+        grokbuild: false,
+        opencode: false,
+        openclaw: false,
+        hermes: false,
+        pi: false,
+        mcode: false,
+        kimi: false,
+        dsh: false,
+        agy: false,
+        omp: false,
+        copilot: false,
+        workbuddy: false,
+        codebuddy: false,
+        zcode: false,
+      },
+    });
+    renderPage("codex");
+    await screen.findByText("Alpha Session");
+    await waitFor(async () => {
+      await openAppMenu();
+      const menu = await screen.findByRole("menu");
+      expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(3);
+    });
+    const menu = screen.getByRole("menu");
+    expect(within(menu).queryByText("Hermes")).not.toBeInTheDocument();
+    // 隐藏应用的会话也不计入「全部应用」
+    expect(within(menu).getAllByRole("menuitemradio")[0]).toHaveTextContent(
+      "全部应用4",
+    );
+  });
+
+  it("shows the Claude Desktop note when coming from Claude Desktop", async () => {
+    renderPage("claude", { fromApp: "claude-desktop" });
+    expect(
+      await screen.findByText(
+        "Claude Desktop 没有单独的会话记录，这里显示 Claude Code 的会话。",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("filters by search and offers to clear an empty search", async () => {
+    renderPage("codex");
+    await screen.findByText("Alpha Session");
+
+    const search = screen.getByRole("textbox", { name: "搜索会话" });
+    fireEvent.change(search, { target: { value: "Beta" } });
+    await waitFor(() =>
+      expect(screen.queryByText("Alpha Session")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(
+      await screen.findByText("没有会话的标题、目录或消息正文包含“zzz”"),
+    ).toBeInTheDocument();
+    // 已开启正文搜索时不再提供开启入口
+    expect(
+      screen.queryByRole("button", { name: "搜索消息正文" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("开启后会在本地为消息正文建立索引"),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "清除搜索" }));
+    expect(await screen.findByText("Alpha Session")).toBeInTheDocument();
+  });
+
+  it("finds sessions by message text and opens the reader at the match", async () => {
+    renderPage("codex");
+    await screen.findByText("Alpha Session");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "搜索会话" }), {
+      target: { value: "const a" },
+    });
+
+    // 标题和摘要里都没有这个词，只有正文命中
+    expect(await screen.findByText(/^正文：/)).toBeInTheDocument();
+    expect(screen.queryByText("Beta Session")).not.toBeInTheDocument();
+
+    openRow("Alpha Session");
+    expect(
+      await screen.findByRole("textbox", { name: "查找内容" }),
+    ).toHaveValue("const a");
   });
 
   it("drills into a session, merges tool calls and steps between sessions", async () => {

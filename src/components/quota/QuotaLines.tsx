@@ -260,6 +260,7 @@ export function QuotaLines({
             title={title}
             aria-label={t("quota.clickToRefresh")}
             aria-busy={busy}
+            aria-disabled={busy}
             disabled={busy}
             onClick={(event) => {
               event.stopPropagation();

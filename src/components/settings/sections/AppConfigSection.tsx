@@ -5,11 +5,10 @@ import type {
   SettingsFormState,
 } from "@/hooks/useSettings";
 import type { Settings } from "@/types";
-import {
-  DirectoryInput,
-  type DirectoryAppId,
-} from "@/components/settings/DirectorySettings";
+import { DirectoryInput } from "@/components/settings/DirectorySettings";
+import { type DirectoryAppId } from "@/config/directoryApps";
 import { ToggleRow } from "@/components/ui/toggle-row";
+import { CopilotVscodeSettings } from "@/components/settings/CopilotVscodeSettings";
 import {
   SettingsCard,
   SettingsRow,
@@ -26,6 +25,7 @@ const DIRECTORY_FIELD: Record<DirectoryAppId, keyof Settings> = {
   pi: "piConfigDir",
   omp: "ompConfigDir",
   dsh: "dshConfigDir",
+  zcode: "zcodeConfigDir",
 };
 
 const DIRECTORY_LABEL: Record<DirectoryAppId, string> = {
@@ -39,6 +39,7 @@ const DIRECTORY_LABEL: Record<DirectoryAppId, string> = {
   pi: "settings.piConfigDir",
   omp: "settings.ompConfigDir",
   dsh: "settings.dshConfigDir",
+  zcode: "settings.zcodeConfigDir",
 };
 
 const DIRECTORY_PLACEHOLDER: Record<DirectoryAppId, string> = {
@@ -52,6 +53,7 @@ const DIRECTORY_PLACEHOLDER: Record<DirectoryAppId, string> = {
   pi: "settings.browsePlaceholderPi",
   omp: "settings.browsePlaceholderOmp",
   dsh: "settings.browsePlaceholderDsh",
+  zcode: "settings.browsePlaceholderZcode",
 };
 
 const DIRECTORY_APPS: DirectoryAppId[] = [
@@ -65,6 +67,7 @@ const DIRECTORY_APPS: DirectoryAppId[] = [
   "pi",
   "omp",
   "dsh",
+  "zcode",
 ];
 
 interface AppConfigSectionProps {
@@ -174,6 +177,12 @@ export function AppConfigSection({
           </div>
         ))}
       </section>
+
+      <CopilotVscodeSettings
+        settings={settings}
+        isSaving={false}
+        onAutoSave={onAutoSave}
+      />
     </>
   );
 }

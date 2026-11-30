@@ -1,0 +1,33 @@
+{
+  "version": "1.3.0",
+  "items": [
+    {
+      "type": "new",
+      "zh": "内核同步至 4.0.45，新增 WorkBuddy 应用支持",
+      "zh-TW": "核心同步至 4.0.45，新增 WorkBuddy 應用支援",
+      "en": "Kernel synced to 4.0.45 with WorkBuddy support",
+      "ja": "カーネルを 4.0.45 に同期し、WorkBuddy に対応"
+    },
+    {
+      "type": "new",
+      "zh": "供应商预设补齐 TokenPlus、OpenCode Go 等",
+      "zh-TW": "供應商預設補齊 TokenPlus、OpenCode Go 等",
+      "en": "New presets including TokenPlus and OpenCode Go",
+      "ja": "TokenPlus や OpenCode Go などのプリセットを追加"
+    },
+    {
+      "type": "improve",
+      "zh": "技能发现、会话搜索与额度反馈跟随上游改进",
+      "zh-TW": "技能探索、工作階段搜尋與額度回饋跟隨上游改進",
+      "en": "Skills, session search, and quota feedback improvements",
+      "ja": "スキル検出、セッション検索、クォータ表示を改善"
+    },
+    {
+      "type": "fix",
+      "zh": "修复修改 dsh、zcode 配置目录后保存按钮不激活",
+      "zh-TW": "修正修改 dsh、zcode 設定目錄後儲存按鈕不啟用",
+      "en": "Fixed save staying disabled after changing dsh or zcode directories",
+      "ja": "dsh・zcode の設定ディレクトリ変更後に保存できない問題を修正"
+    }
+  ]
+}

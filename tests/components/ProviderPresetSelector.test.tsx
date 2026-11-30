@@ -244,11 +244,11 @@ describe("preset families", () => {
     expect(hits("moonshot")).toEqual([["family:kimi", []]]);
   });
 
-  it("merges Claude's visible presets into 67 rows", () => {
+  it("merges Claude's visible presets into 116 rows", () => {
     const claudeEntries = providerPresets
       .map((item, index) => ({ id: `claude-${index}`, preset: item }))
       .filter((entry) => !entry.preset.hidden);
-    expect(groupPresetRows(claudeEntries)).toHaveLength(72);
+    expect(groupPresetRows(claudeEntries)).toHaveLength(116);
   });
 
   it("orders plans and regions as the design does where a family says so", () => {

@@ -128,14 +128,15 @@ describe("Kimi official account login", () => {
       currentAccountId: account.id,
       primaryHidden: false,
     });
-    expect(screen.getByText("kimi.oauth.current")).toBeInTheDocument();
+    expect(screen.getByText("Kimi 在用")).toBeInTheDocument();
     fireEvent.click(
       accountRow(second.id).getByRole("button", {
-        name: "kimi.oauth.useAccount",
+        name: "切换 Kimi 到这个账号",
       }),
     );
     await flush();
     expect(kimiOAuthApi.useAccount).toHaveBeenCalledWith(second.id);
+    await act(() => vi.advanceTimersByTimeAsync(220));
     fireEvent.click(
       accountRow(second.id).getByRole("button", { name: "重新登录" }),
     );
@@ -243,9 +244,7 @@ describe("Kimi official account login", () => {
       resolvePoll({ authenticated: true, interval: 0, ended: null });
     });
     expect(screen.queryByText(device.userCode)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "添加账号" }),
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "添加账号" })).toBeEnabled();
   });
 
   it("cancels a device flow received after the card is unmounted", async () => {
@@ -317,9 +316,7 @@ describe("Kimi official account login", () => {
     });
     // 正在用的号没有「使用此账号」，删除按钮置灰、原因挂在悬停说明上
     expect(
-      accountRow(account.id).queryByRole("button", {
-        name: "kimi.oauth.useAccount",
-      }),
+      screen.queryByRole("menuitem", { name: "切换 Kimi 到这个账号" }),
     ).not.toBeInTheDocument();
     const currentRemove = accountRow(account.id).getByRole("button", {
       name: "kimi.oauth.removeAccount",

@@ -264,8 +264,9 @@ export function SessionManagerPage({
   );
 
   const { search: searchSessions } = useSessionSearch({
-    sessions: scopedSessions,
+    sessions,
     providerFilter: appFilter,
+    providerIds: availableApps,
   });
   const contentProviderIds = useMemo<string[]>(
     () => (appFilter === "all" ? availableApps : [appFilter]),
@@ -295,7 +296,7 @@ export function SessionManagerPage({
     (key: string) => trimmedQuery !== "" || expanded.has(key),
     [trimmedQuery, expanded],
   );
-  // 元数据命中（前端 FlexSearch）+ 正文命中（后端索引），按会话去重
+  // 元数据命中（前端子串扫描）+ 正文命中（后端索引），按会话去重
   const matches = useMemo(() => {
     const metaMatches = searchSessions(query);
     if (contentHits.size === 0) return sortSessionsByTime(metaMatches);
@@ -348,12 +349,15 @@ export function SessionManagerPage({
   const unknownLabel = t("sessionManager.unknownDirectory", {
     defaultValue: "未知目录",
   });
+  const codexChatsLabel = t("sessionManager.codexChats", {
+    defaultValue: "Codex 聊天",
+  });
   const projectGroups = useMemo(
     () =>
       groupMode === "project"
-        ? groupSessionsByProject(matches, unknownLabel)
+        ? groupSessionsByProject(matches, unknownLabel, codexChatsLabel)
         : [],
-    [groupMode, matches, unknownLabel],
+    [groupMode, matches, unknownLabel, codexChatsLabel],
   );
   const timeGroups = useMemo(
     () => (groupMode === "time" ? groupSessionsByTime(matches) : []),
@@ -1024,7 +1028,7 @@ export function SessionManagerPage({
   // ─── 空状态 ────────────────────────────────────────────────────────────
   const renderEmpty = () => {
     if (trimmedQuery) {
-      // 正文索引查询失败时，空结果不等于「正文里没有这个词」
+      // 正文索引查不出来时，空结果不代表「正文里没有这个词」
       if (contentSearchEnabled && contentSearchError) {
         return (
           <EmptyState
@@ -1486,7 +1490,7 @@ export function SessionManagerPage({
             />
           </div>
 
-          {/* 还有元数据命中时列表照常显示，只在上面说明正文结果不全；
+          {/* 还有标题/目录命中时列表照常显示，只在上面说明正文部分不可用；
               一条都没命中时由空状态承载同样的说明（见 renderEmpty） */}
           {trimmedQuery &&
             contentSearchEnabled &&

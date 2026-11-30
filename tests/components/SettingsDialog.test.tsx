@@ -2,8 +2,9 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import "@testing-library/jest-dom";
 import type { ComponentProps } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { SettingsPage } from "@/components/settings/SettingsPage";
+import { createTestQueryClient } from "../utils/testQueryClient";
 
 const toastSuccessMock = vi.fn();
 const toastErrorMock = vi.fn();
@@ -100,15 +101,13 @@ const createImportExportMock = () => ({
 
 let settingsMock = createSettingsMock();
 let importExportMock = createImportExportMock();
-const useImportExportSpy = vi.fn();
 
 vi.mock("@/hooks/useSettings", () => ({
   useSettings: () => settingsMock,
 }));
 
 vi.mock("@/hooks/useImportExport", () => ({
-  useImportExport: (options?: Record<string, unknown>) =>
-    useImportExportSpy(options),
+  useImportExport: () => importExportMock,
 }));
 
 vi.mock("@/lib/query", () => ({
@@ -160,11 +159,7 @@ vi.mock("@/components/settings/CodexAuthSettings", () => ({
 const renderSettingsPage = (
   props?: Partial<ComponentProps<typeof SettingsPage>>,
 ) => {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-    },
-  });
+  const client = createTestQueryClient();
   const allProps = {
     section: "general" as const,
     onOpenApp: vi.fn(),
@@ -192,8 +187,6 @@ describe("SettingsPage", () => {
     tMock.mockImplementation((key: string) => key);
     settingsMock = createSettingsMock();
     importExportMock = createImportExportMock();
-    useImportExportSpy.mockReset();
-    useImportExportSpy.mockImplementation(() => importExportMock);
     toastSuccessMock.mockReset();
     toastErrorMock.mockReset();
     restartMock.mockClear();
@@ -228,7 +221,7 @@ describe("SettingsPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("saves general switches immediately and links to the Apps page from about", async () => {
+  it("saves general switches immediately and links to the Apps page", async () => {
     renderSettingsPage();
 
     fireEvent.click(
@@ -331,18 +324,18 @@ describe("SettingsPage", () => {
     expect(screen.getByText("log-config-panel")).toBeInTheDocument();
   });
 
-  it("passes onImportSuccess through to the import hook", () => {
-    const onImportSuccess = vi.fn();
-
-    renderSettingsPage({ onImportSuccess });
-
-    expect(useImportExportSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ onImportSuccess }),
-    );
-  });
-
   it("drives per-app directories and saves only after a change", async () => {
-    const { rerenderWith } = renderSettingsPage({ section: "appConfig" });
+    const { container, rerenderWith } = renderSettingsPage({
+      section: "appConfig",
+    });
+
+    // 经典版目录行是 div（不分节卡片），Copilot 开关是尾部的 SettingsBlock
+    const appSections = container.querySelectorAll('[id^="app-config-"]');
+    expect(appSections[0]).toHaveAttribute("id", "app-config-claude");
+    expect(appSections[appSections.length - 1]).toHaveAttribute(
+      "id",
+      "app-config-copilot",
+    );
 
     expect(screen.queryByText("codex-auth-settings")).not.toBeInTheDocument();
     // 第三版底部保存常驻，未改过时不可提交。

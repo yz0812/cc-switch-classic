@@ -2,8 +2,8 @@
 //! selects the default provider and mode without exposing upstream credentials.
 use super::agy_direct;
 use crate::{
-    agy_config, database::Database, mode::stack::StackTarget, provider::Provider,
-    proxy::ProxyError, store::AppState,
+    agy_config, app_config::AppType, database::Database, mode::stack::StackTarget,
+    provider::Provider, proxy::ProxyError, store::AppState,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -65,7 +65,7 @@ pub(crate) async fn launch(
     if mode == GatewayMode::Stack {
         for p in state
             .db
-            .get_all_providers("agy")
+            .get_all_providers(&AppType::Agy)
             .map_err(|e| e.to_string())?
             .into_values()
             .filter(eligible)
@@ -114,7 +114,7 @@ pub(crate) fn resolve(
         .find_map(|(scope, value)| (value == token).then(|| scope.clone()))
         .ok_or_else(|| ProxyError::AuthError("Invalid Antigravity launch token".into()))?;
     let (provider, upstream) = if requested.starts_with("ccs-agy-") && mode == GatewayMode::Stack {
-        db.get_all_providers("agy")
+        db.get_all_providers(&AppType::Agy)
             .map_err(|e| ProxyError::DatabaseError(e.to_string()))?
             .into_values()
             .filter(eligible)
@@ -123,7 +123,7 @@ pub(crate) fn resolve(
             .ok_or_else(|| ProxyError::InvalidRequest("Unknown Antigravity model".into()))?
     } else {
         let p = db
-            .get_provider_by_id(&default, "agy")
+            .get_provider_by_id(&default, &AppType::Agy)
             .map_err(|e| ProxyError::DatabaseError(e.to_string()))?
             .filter(eligible)
             .ok_or(ProxyError::NoAvailableProvider)?;
@@ -163,7 +163,7 @@ mod tests {
     fn stacked_alias_survives_a_model_change_and_follows_the_current_model() {
         let db = Database::memory().unwrap();
         db.save_provider(
-            "agy",
+            &AppType::Agy,
             &card("gw-alias-a", json!({"name":"gemini-4-a","custom":true})),
         )
         .unwrap();
@@ -174,7 +174,7 @@ mod tests {
             "gemini-4-a"
         );
         db.save_provider(
-            "agy",
+            &AppType::Agy,
             &card("gw-alias-a", json!({"name":"gemini-4-b","custom":true})),
         )
         .unwrap();
@@ -188,14 +188,14 @@ mod tests {
     fn built_in_display_names_and_unmarked_ids_are_not_stack_targets() {
         let db = Database::memory().unwrap();
         db.save_provider(
-            "agy",
+            &AppType::Agy,
             &card(
                 "gw-plain-default",
                 json!({"name":"gemini-4-a","custom":true}),
             ),
         )
         .unwrap();
-        db.save_provider("agy", &card("gw-plain-id", json!({"name":"Flash"})))
+        db.save_provider(&AppType::Agy, &card("gw-plain-id", json!({"name":"Flash"})))
             .unwrap();
         let token = grant("gw-plain-default", GatewayMode::Stack);
         assert!(matches!(
@@ -212,12 +212,12 @@ mod tests {
     fn route_tokens_never_reach_other_cards_through_aliases() {
         let db = Database::memory().unwrap();
         db.save_provider(
-            "agy",
+            &AppType::Agy,
             &card("gw-route-a", json!({"name":"gemini-4-a","custom":true})),
         )
         .unwrap();
         db.save_provider(
-            "agy",
+            &AppType::Agy,
             &card("gw-route-b", json!({"name":"gemini-4-b","custom":true})),
         )
         .unwrap();

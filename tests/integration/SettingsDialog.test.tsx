@@ -54,13 +54,6 @@ vi.mock("@/components/settings/LogConfigPanel", () => ({
   LogConfigPanel: () => <div>log-config-panel</div>,
 }));
 
-vi.mock("@/components/settings/DirectorySettings", async () => {
-  const actual = await vi.importActual<
-    typeof import("@/components/settings/DirectorySettings")
-  >("@/components/settings/DirectorySettings");
-  return actual;
-});
-
 vi.mock("@/components/settings/ImportExportSection", () => ({
   ImportExportSection: ({
     status,
@@ -360,6 +353,22 @@ describe("SettingsPage integration", () => {
   );
 
   it.each([
+    ["claude", "claudeConfigDir", "settings.browsePlaceholderClaude", "/env/c"],
+    ["codex", "codexConfigDir", "settings.browsePlaceholderCodex", "/env/x"],
+    ["gemini", "geminiConfigDir", "settings.browsePlaceholderGemini", "/env/g"],
+    ["grokbuild", "grokConfigDir", "settings.browsePlaceholderGrok", "/env/k"],
+    [
+      "opencode",
+      "opencodeConfigDir",
+      "settings.browsePlaceholderOpencode",
+      "/env/o",
+    ],
+    [
+      "openclaw",
+      "openclawConfigDir",
+      "settings.browsePlaceholderOpenclaw",
+      "/env/w",
+    ],
     [
       "hermes",
       "hermesConfigDir",
@@ -367,6 +376,8 @@ describe("SettingsPage integration", () => {
       "/env/hermes-home",
     ],
     ["pi", "piConfigDir", "settings.browsePlaceholderPi", "/env/pi-agent"],
+    ["omp", "ompConfigDir", "settings.browsePlaceholderOmp", "/env/omp-agent"],
+    ["dsh", "dshConfigDir", "settings.browsePlaceholderDsh", "/env/dsh-home"],
   ] as const)(
     "keeps a %s path draft while unrelated settings save",
     async (targetApp, field, placeholder, backendDefault) => {

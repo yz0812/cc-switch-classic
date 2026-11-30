@@ -5,6 +5,33 @@ All notable changes to CC Switch will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Classic（经典版）1.3.0 — 2026-11-30
+
+跟进内核 4.0.29 → 4.0.45。只同步功能，经典版页面结构、交互与品牌保持不变。
+
+### 跟进内核（4.0.29 → 4.0.45）
+
+- 新增 WorkBuddy 应用与受管账号登录：供应商表单、模型占用检查、账号绑定与官方预设联动。
+- 供应商预设跟随上游补齐：TokenPlus、OpenCode Go、TeamoRouter、PPIO、ClaudeCN、ClinePass 等；Claude Desktop、Claude Code、Codex、OpenCode、Pi 各目录同步。
+- 技能页同步发现、仓库源、安装与冲突判定；会话正文搜索与阅读器定位；额度行、明细展开与刷新反馈；用量趋势图；设置页目录与 Copilot 相关改动。
+- Codex 配置、鉴权守卫、模型目录与路由哈希等后端修复同步。
+
+### 经典版适配
+
+- 保留 Antigravity 自定义模型、按终端路由与聚合、网关私有目录、Fast 档默认、Codex 聚合隐藏别名。
+- 设置页保持经典分区与 RoutingSection 布局，未引入上游设置页改版；供应商卡与预设区保持经典版样式，预设区默认折叠。
+- 仅保留 zh、zh-TW、en、ja 四种语言与 CC Switch Classic 品牌。
+
+### 修复
+
+- 修复设置页修改 dsh / zcode 配置目录后保存按钮不激活（补齐目录脏检查键）。
+- 额度刷新按钮补齐 `aria-busy` / `aria-disabled` / `disabled`，与上游可访问性行为一致。
+- 按经典版真实页面调整测试口径：设置页目录选择器、用量图未知语言回退、技能页来源切换、供应商卡网址按钮样式、WorkBuddy 预设展开。
+
+### 发布
+
+- 仅提供 Windows x64 便携 ZIP，内含 `cc-switch.exe` 与 `portable.ini`；需要 Microsoft Edge WebView2 Runtime。
+
 ## Classic（经典版）1.2.0 — 2026-11-17
 
 这是 yz0812 独立维护版的首次正式发布，产品版本与直接上游 jzcangshu/cc-switch-classic 的 v1.2.0 一致，实际集成内核为 4.0.29。保留经典版已有能力，并包含以下独立维护改动。

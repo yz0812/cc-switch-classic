@@ -22,6 +22,7 @@ export const PRESET_FAMILIES = {
   astron: { name: "Astron" },
   "aws-bedrock": { name: "AWS Bedrock" },
   "baidu-qianfan": { name: "Baidu Qianfan" },
+  compshare: { name: "Compshare", nameKey: "providerForm.presets.ucloud" },
   kimi: {
     name: "Kimi",
     planOrder: ["payg", "coding"],
@@ -34,11 +35,13 @@ export const PRESET_FAMILIES = {
   },
   qianwen: { name: "千问AI平台" },
   qwencloud: { name: "QwenCloud" },
+  siliconflow: { name: "SiliconFlow" },
   soruxgpt: {
     name: "SoruxGPT",
     planOrder: ["payg", "codingPlan"],
   },
   stepfun: { name: "StepFun" },
+  sudocode: { name: "SudoCode" },
   streamlake: { name: "StreamLake" },
   tencent: {
     name: "Tencent Cloud",

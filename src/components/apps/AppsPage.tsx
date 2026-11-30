@@ -26,6 +26,7 @@ import {
   Copy,
   Download,
   GripVertical,
+  Info,
   LayoutGrid,
   Loader2,
   MoreHorizontal,
@@ -33,9 +34,9 @@ import {
   Stethoscope,
   Trash2,
 } from "lucide-react";
-import type { AppId } from "@/lib/api";
+import { settingsApi, type AppId } from "@/lib/api";
 import { providersApi } from "@/lib/api/providers";
-import type { ToolInstallationReport } from "@/lib/api/settings";
+import type { ToolInstallationOverview } from "@/lib/api/settings";
 import type { VisibleApps } from "@/types";
 import { DEFAULT_VISIBLE_APPS, orderAppIds } from "@/config/appConfig";
 import { useSettings } from "@/hooks/useSettings";
@@ -75,6 +76,7 @@ import { ToolUninstallConfirmDialog } from "./ToolUninstallConfirmDialog";
 import { ManualUninstallDialog } from "./ManualUninstallDialog";
 import {
   ENV_BADGE_CONFIG,
+  isDesktopManagedTool,
   ONE_CLICK_INSTALL_COMMANDS,
   TOOL_APP_IDS,
   TOOL_NAMES,
@@ -97,12 +99,20 @@ const SOURCE_LABEL: Record<string, string> = {
   pnpm: "pnpm",
   scoop: "Scoop",
   pip: "pip",
+  desktop: "OpenCode Desktop",
 };
 
-type Row = { kind: "tool"; tool: ToolName } | { kind: "desktop" };
+// WorkBuddy 是桌面应用、自己负责更新，这里和 Claude Desktop 一样只管侧栏显示
+type Row =
+  | { kind: "tool"; tool: ToolName }
+  | { kind: "desktop" }
+  | { kind: "workbuddy" }
+  | { kind: "zcode" };
 
 const ROW_BY_APP = Object.fromEntries([
   ["claude-desktop", { kind: "desktop" }],
+  ["workbuddy", { kind: "workbuddy" }],
+  ["zcode", { kind: "zcode" }],
   ...TOOL_NAMES.map((tool) => [TOOL_APP_IDS[tool], { kind: "tool", tool }]),
 ]) as Record<AppId, Row>;
 
@@ -111,15 +121,23 @@ type RowSection = { key: string; title: string; rows: Row[] };
 /** 本机有这个命令行应用：探到了版本、装了但跑不起来，或探测报告里有安装位置（和「卸载」出现的条件一致）。 */
 function isToolPresent(
   info: { version?: string | null; installed_but_broken?: boolean } | undefined,
-  report: ToolInstallationReport | undefined,
+  report: ToolInstallationOverview | undefined,
 ): boolean {
   return Boolean(
-    info?.version || info?.installed_but_broken || report?.installs.length,
+    info?.version ||
+      info?.installed_but_broken ||
+      (report?.installs?.length ?? 0) > 0,
   );
 }
 
 const rowKey = (row: Row): AppId =>
-  row.kind === "desktop" ? "claude-desktop" : TOOL_APP_IDS[row.tool];
+  row.kind === "desktop"
+    ? "claude-desktop"
+    : row.kind === "workbuddy"
+      ? "workbuddy"
+      : row.kind === "zcode"
+        ? "zcode"
+        : TOOL_APP_IDS[row.tool];
 
 const CARD_CLASS =
   "flex h-full min-h-[9.5rem] flex-col rounded-panel border border-border bg-surface p-4";
@@ -159,6 +177,27 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
     queryFn: () => providersApi.getClaudeDesktopStatus(),
     staleTime: 30_000,
   });
+  const { data: workbuddyStatus, isPending: isWorkbuddyStatusPending } =
+    useQuery({
+      queryKey: ["config-status", "workbuddy"],
+      queryFn: () => settingsApi.getConfigStatus("workbuddy"),
+      staleTime: 30_000,
+    });
+  // ZCode 是桌面应用，自己负责更新；用配置目录在不在判断「装没装」
+  const { data: zcodeStatus, isPending: isZcodeStatusPending } = useQuery({
+    queryKey: ["config-status", "zcode"],
+    queryFn: () => settingsApi.getConfigStatus("zcode"),
+    staleTime: 30_000,
+  });
+  const {
+    data: agyDesktopStatus,
+    isPending: isAgyDesktopStatusPending,
+    refetch: refetchAgyDesktopStatus,
+  } = useQuery({
+    queryKey: ["agy-desktop-status"],
+    queryFn: () => settingsApi.getAgyDesktopStatus(),
+    staleTime: 30_000,
+  });
 
   // 按「已安装 / 未安装」分两组。Claude Desktop 没有命令可探，用后端按数据目录 / 应用包推断的结果。
   // 首次探测还没出结果时不分组，免得各卡片探完一个跳一个；之后重新检查时沿用上次结果，位置不动。
@@ -166,9 +205,35 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
     if (row.kind === "desktop") {
       return isDesktopStatusPending ? null : Boolean(desktopStatus?.installed);
     }
+    // WorkBuddy 同样没有命令可探，按配置目录（~/.workbuddy）在不在判断
+    if (row.kind === "workbuddy") {
+      return isWorkbuddyStatusPending ? null : Boolean(workbuddyStatus?.exists);
+    }
+    if (row.kind === "zcode") {
+      return isZcodeStatusPending ? null : Boolean(zcodeStatus?.exists);
+    }
     const info = tools.toolVersionByName.get(row.tool);
-    if (!info && tools.isLoadingTools) return null;
-    return isToolPresent(info, tools.installReports?.[row.tool]);
+    const report = tools.installReports?.[row.tool];
+    // 安装清单（本机定位、不跑命令，比版本探测快得多）先定分组：有安装 → 已安装；
+    // 清单为空 → 未安装（清单含登录 shell 解析到的默认入口，和版本探测看到的是同一处），
+    // 版本探到「装了但跑不起来」时再归回已安装。跑在 WSL 里的工具本机清单说明不了什么，
+    // 照旧等版本探测。
+    let cliInstalled: boolean | null;
+    if (report && !report.is_wsl) {
+      cliInstalled = report.installs.length > 0 || isToolPresent(info, report);
+    } else if (!info && tools.isLoadingTools) {
+      // 清单未回（或 WSL）：首次探测还没出结果时先不分组
+      cliInstalled = null;
+    } else {
+      cliInstalled = isToolPresent(info, report);
+    }
+    // Antigravity Desktop 挂在 Antigravity CLI 下方共用一行：只要任一端已安装就归入「已安装」
+    if (row.tool === "agy") {
+      if (cliInstalled === true) return true;
+      if (isAgyDesktopStatusPending || cliInstalled === null) return null;
+      return Boolean(agyDesktopStatus?.installed);
+    }
+    return cliInstalled;
   };
   // 两组共用一份顺序（拖动后写进设置，侧栏也按它排），每组只是按装没装过滤
   const appOrder = orderAppIds(settings?.appOrder);
@@ -334,7 +399,11 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
         variant="neutral"
         size="regular"
         disabled={tools.isLoadingTools || tools.isAnyBusy}
-        onClick={() => void tools.checkForUpdates()}
+        onClick={() => {
+          void tools.checkForUpdates();
+          // 桌面端的探测结果也一起刷新，免得 Antigravity Desktop 状态过期
+          void refetchAgyDesktopStatus();
+        }}
       >
         <RefreshCw
           className={cn("h-3.5 w-3.5", tools.isLoadingTools && "animate-spin")}
@@ -355,7 +424,88 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
           </span>
         </span>
       </Button>
+      {/* 页面级「更多」：诊断、手动安装 / 卸载命令集中放在这里，
+          卡片上的菜单仍可对单个工具做同样的操作 */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="quiet"
+            size="icon-compact"
+            className="h-8 w-8"
+            aria-label={t("appsPage.moreActions")}
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            disabled={
+              tools.isLoadingTools || tools.isAnyBusy || tools.isDiagnosingAll
+            }
+            onSelect={() => void tools.handleDiagnoseAll()}
+          >
+            {t("settings.toolDiagnose")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setShowCommands(true)}>
+            {t("appsPage.manualCommands")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="text-danger-text focus:text-danger-text"
+            onSelect={() => setShowUninstallCommands(true)}
+          >
+            {t("settings.manualUninstallCommands")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </>
+  );
+
+  // Antigravity Desktop 挂在 Antigravity CLI 下方：桌面端自己更新，只显示连没连上
+  const agyDesktopSubRow = (
+    <div
+      data-agy-desktop-subrow
+      className="mt-2.5 min-h-10 border-t border-border/60 pt-2.5"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <AppGlyph
+          app="agy"
+          size={16}
+          badge="desktop"
+          badgeClassName="bg-surface"
+        />
+        <span className="min-w-0 flex-1 truncate text-caption text-strong text-fg-1">
+          Antigravity Desktop
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-caption text-fg-2">
+          {isAgyDesktopStatusPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-fg-3" />
+          ) : agyDesktopStatus?.supported === false ? (
+            t("appsPage.desktopUnsupported")
+          ) : agyDesktopStatus?.installed ? (
+            agyDesktopStatus.version ? (
+              <span className="font-mono text-body font-medium tabular-nums text-fg-1">
+                {agyDesktopStatus.version}
+              </span>
+            ) : (
+              t("appsPage.desktopConnected")
+            )
+          ) : (
+            t("common.notInstalled")
+          )}
+          <HelpTip title="Antigravity Desktop" align="end">
+            {t("appsPage.agyDesktopHelp")}
+          </HelpTip>
+        </span>
+      </div>
+      {agyDesktopStatus?.installPath && (
+        <div
+          className="mt-0.5 truncate font-mono text-caption text-fg-3"
+          title={agyDesktopStatus.installPath}
+        >
+          {agyDesktopStatus.installPath}
+        </div>
+      )}
+    </div>
   );
 
   const renderRow = (row: Row) =>
@@ -363,6 +513,20 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
       <DesktopCard
         status={desktopStatus}
         visibility={visibilitySwitch("claude-desktop")}
+      />
+    ) : row.kind === "workbuddy" ? (
+      <SimpleAppCard
+        app="workbuddy"
+        connected={workbuddyStatus?.exists}
+        helpKey="appsPage.workbuddyHelp"
+        visibility={visibilitySwitch("workbuddy")}
+      />
+    ) : row.kind === "zcode" ? (
+      <SimpleAppCard
+        app="zcode"
+        connected={zcodeStatus?.exists}
+        helpKey="appsPage.zcodeHelp"
+        visibility={visibilitySwitch("zcode")}
       />
     ) : (
       <ToolCard
@@ -379,6 +543,7 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
           }))
         }
         visibility={visibilitySwitch(TOOL_APP_IDS[row.tool])}
+        subRow={row.tool === "agy" ? agyDesktopSubRow : undefined}
       />
     );
 
@@ -585,6 +750,51 @@ function DesktopCard({
   );
 }
 
+/** 桌面型应用（WorkBuddy / ZCode）的卡片：没有命令行可探，只显示连没连上。 */
+function SimpleAppCard({
+  app,
+  connected,
+  helpKey,
+  visibility,
+}: {
+  app: AppId;
+  connected: boolean | undefined;
+  helpKey: string;
+  visibility: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div data-tool-row={app} className={CARD_CLASS}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2">
+          <AppGlyph app={app} size={20} badgeClassName="bg-subtle" />
+          <div className="min-w-0">
+            <div className="truncate text-body font-medium text-fg-1">
+              <span>{APP_DISPLAY_NAME[app]}</span>
+            </div>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">{visibility}</div>
+      </div>
+      <div className="mt-auto flex items-center gap-1.5 pt-3 text-caption text-fg-2">
+        <span
+          className={cn(
+            "rounded-[5px] px-1.5 text-badge leading-5",
+            connected
+              ? "bg-success-soft text-success-text"
+              : "bg-subtle text-fg-2",
+          )}
+        >
+          {connected
+            ? t("appsPage.desktopConnected")
+            : t("appsPage.desktopNotConnected")}
+        </span>
+        <HelpTip title={APP_DISPLAY_NAME[app]}>{t(helpKey)}</HelpTip>
+      </div>
+    </div>
+  );
+}
+
 function ToolCard({
   tool,
   tools,
@@ -594,6 +804,7 @@ function ToolCard({
   expanded,
   onToggleExpanded,
   visibility,
+  subRow,
 }: {
   tool: ToolName;
   tools: ReturnType<typeof useToolManagement>;
@@ -603,10 +814,11 @@ function ToolCard({
   expanded: boolean;
   onToggleExpanded: () => void;
   visibility: React.ReactNode;
+  subRow?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const info = tools.toolVersionByName.get(tool);
-  const report: ToolInstallationReport | undefined =
+  const report: ToolInstallationOverview | undefined =
     tools.installReports?.[tool];
   const defaultInstall =
     report?.installs.find((install) => install.is_path_default) ??
@@ -620,6 +832,8 @@ function ToolCard({
     (tools.isLoadingTools && !tools.toolVersionByName.has(tool));
   const isOutdated = isUpdateAvailable(info?.version, info?.latest_version);
   const nodeGap = isOutdated ? info?.update_blocked_by_node : null;
+  // OpenCode Desktop 自带的命令行随 Desktop 更新，这里不给升级，只说明一句
+  const desktopManaged = isDesktopManagedTool(tool, tools.installReports);
   const broken = Boolean(info?.installed_but_broken);
   const isBusy = tools.busyTools.has(tool);
   const busyAction = tools.busyTools.get(tool);
@@ -630,7 +844,7 @@ function ToolCard({
       ? null
       : !info?.version
         ? "install"
-        : isOutdated && !nodeGap
+        : isOutdated && !nodeGap && !desktopManaged
           ? "update"
           : null);
   const sourceLabel = defaultInstall
@@ -654,6 +868,31 @@ function ToolCard({
 
   const installHint = t(`appsPage.installHint.${tool}`, { defaultValue: "" });
 
+  // 执行期间多一行进度：排队中，或已用时间 + 命令最新一行输出
+  const progress = isBusy ? tools.toolProgress.get(tool) : undefined;
+  const progressLine =
+    progress?.stage === "queued" ? (
+      <div className="truncate text-fg-2">{t("appsPage.toolQueued")}</div>
+    ) : progress?.stage === "running" ? (
+      <div className="flex min-w-0 items-baseline gap-2 text-fg-2">
+        <ElapsedTime since={progress.startedAt} />
+        {progress.line && (
+          <span className="min-w-0 truncate font-mono" title={progress.line}>
+            {progress.line}
+          </span>
+        )}
+      </div>
+    ) : null;
+
+  // OpenCode Desktop 自带的 CLI 只随 Desktop 更新，说明一句免得用户找不到升级按钮
+  const desktopLine =
+    !isVersionLoading && isOutdated && desktopManaged ? (
+      <p className="flex items-start gap-1 text-fg-2">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        {t("settings.toolUpgradeDesktopManagedDetail")}
+      </p>
+    ) : null;
+
   const actionButton = action ? (
     <Button
       variant={action === "install" ? "outline" : "default"}
@@ -676,7 +915,7 @@ function ToolCard({
   ) : null;
 
   const wslControls =
-    info?.env_type === "wsl" ? (
+    info?.env_type === "wsl" || report?.is_wsl === true ? (
       <div className="mt-2.5 flex flex-wrap items-center gap-2 text-caption text-fg-2">
         <span>Shell</span>
         <Select
@@ -755,10 +994,13 @@ function ToolCard({
     ) : null;
 
   const statusIcon = isVersionLoading ? (
-    <Loader2
+    <span
+      role="status"
       aria-label={t("common.loading")}
-      className="h-4 w-4 animate-spin text-fg-3"
-    />
+      className="inline-flex"
+    >
+      <Loader2 className="h-4 w-4 animate-spin text-fg-3" />
+    </span>
   ) : info?.version ? (
     isOutdated ? (
       <span className="rounded-full border border-yellow-500/20 bg-yellow-500/10 px-1.5 py-0.5 text-[10px] text-yellow-600 dark:text-yellow-400">
@@ -771,7 +1013,8 @@ function ToolCard({
     <AlertTriangle className="h-4 w-4 shrink-0 text-yellow-500" />
   ) : null;
 
-  const menu = (
+  // 没装、也没在卸载时没有可做的操作，就不出卡片菜单
+  const menu = canUninstall || busyAction === "uninstall" ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -830,7 +1073,7 @@ function ToolCard({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
+  ) : null;
 
   return (
     <div data-tool-row={TOOL_APP_IDS[tool]} className={CARD_CLASS}>
@@ -839,12 +1082,18 @@ function ToolCard({
           <AppGlyph
             app={TOOL_APP_IDS[tool]}
             size={20}
+            badge={tool === "agy" ? "terminal" : undefined}
             badgeClassName="bg-subtle"
           />
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="min-w-0 max-w-full truncate text-body font-medium text-fg-1">
               {toolDisplayName(tool)}
             </span>
+            {sourceLabel && (
+              <span className="inline-flex shrink-0 rounded-full border border-border px-1.5 py-0.5 text-[9px] leading-4 text-fg-2">
+                {sourceLabel}
+              </span>
+            )}
             {envBadgeConfig && (
               <span
                 className={cn(
@@ -883,6 +1132,21 @@ function ToolCard({
             {latestVersion}
           </span>
         </div>
+        {defaultInstall && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="shrink-0 text-fg-2">
+              {t("appsPage.sourceAndPath")}
+            </span>
+            <span
+              className="min-w-0 truncate font-mono text-fg-1"
+              title={defaultInstall.path}
+            >
+              {defaultInstall.path}
+            </span>
+          </div>
+        )}
+        {progressLine}
+        {desktopLine}
         {!isVersionLoading && !info?.version && !info?.error && installHint && (
           <div className="truncate text-fg-3" title={installHint}>
             {installHint}
@@ -893,6 +1157,8 @@ function ToolCard({
       </div>
 
       {wslControls}
+
+      {subRow}
 
       {(otherInstalls > 0 || conflictList) && (
         <div className="mt-2.5 space-y-2">
@@ -989,5 +1255,31 @@ function SortableAppCard({
       </button>
       {children}
     </div>
+  );
+}
+
+/** 把毫秒格式化成 m:ss（超过一小时才带小时位）。 */
+function formatElapsed(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+    : `${minutes}:${seconds}`;
+}
+
+/** 每秒自增的已用时间，供执行中的工具副行使用。 */
+function ElapsedTime({ since }: { since: number }) {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <span className="shrink-0 tabular-nums">
+      {t("appsPage.toolElapsed", { time: formatElapsed(now - since) })}
+    </span>
   );
 }

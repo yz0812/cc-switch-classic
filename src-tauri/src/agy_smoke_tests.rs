@@ -1,7 +1,7 @@
 //! Explicit opt-in native smoke test. Never reads the real database itself.
+use crate::{agy_config, app_config::AppType, database::Database, provider::Provider};
 #[cfg(unix)]
-use crate::app_config::AppType;
-use crate::{agy_config, database::Database, provider::Provider};
+use crate::test_support::TestHome;
 use serde_json::{json, Value};
 use std::{fs, path::Path, sync::Arc};
 
@@ -56,15 +56,12 @@ async fn agy_live_provider_skill_session_and_tokens() {
     let config = std::env::var("CCS_AGY_SMOKE_CONFIG").expect("explicit fixture file required");
     let real = std::env::var("CCS_AGY_SMOKE_BIN").expect("explicit native binary required");
     let settings: Value = serde_json::from_slice(&fs::read(config).unwrap()).unwrap();
-    let temp = tempfile::tempdir().unwrap();
-    let home = temp.path();
-    let _restore = RestoreHome(std::env::var_os("CC_SWITCH_TEST_HOME"));
-    std::env::set_var("CC_SWITCH_TEST_HOME", home);
-    crate::settings::reload_settings().unwrap();
+    let test_home = TestHome::new();
+    let home = test_home.path();
     fs::create_dir_all(home.join("workspace")).unwrap();
     let db = Arc::new(Database::memory().unwrap());
     let row = Provider::with_id("smoke".into(), "Smoke".into(), settings.clone(), None);
-    db.save_provider("agy", &row).unwrap();
+    db.save_provider(&AppType::Agy, &row).unwrap();
     let launch = crate::services::provider::agy_direct::terminal_launch(&row).unwrap();
     let private_settings = launch
         .gemini_dir
@@ -283,7 +280,7 @@ async fn custom_model_routes_to_the_selected_agy_provider() {
             json!({"env":{"GEMINI_API_KEY":name,"GOOGLE_GEMINI_BASE_URL":format!("http://{address}")},"config":{"model":{"name":"gemini-4-carbon","custom":true}}}),
             None,
         );
-        db.save_provider("agy", &p).unwrap();
+        db.save_provider(&AppType::Agy, &p).unwrap();
         cards.push(p);
     }
     for mode in [None, Some(GatewayMode::Route), Some(GatewayMode::Stack)] {

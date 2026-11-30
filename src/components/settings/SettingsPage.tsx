@@ -37,6 +37,7 @@ import { BackupListSection } from "@/components/settings/BackupListSection";
 import { WebdavSyncSection } from "@/components/settings/WebdavSyncSection";
 import { AboutSection } from "@/components/settings/AboutSection";
 import { RoutingSection } from "@/components/settings/sections/RoutingSection";
+import { PrivacyFilterConfigPanel } from "@/components/settings/PrivacyFilterConfigPanel";
 import { LogConfigPanel } from "@/components/settings/LogConfigPanel";
 import { GeneralSection } from "@/components/settings/sections/GeneralSection";
 import {
@@ -456,6 +457,7 @@ export function SettingsPage({
                 <BackupListSection
                   backupIntervalHours={settings.backupIntervalHours}
                   backupRetainCount={settings.backupRetainCount}
+                  backupMaxTotalMb={settings.backupMaxTotalMb}
                   onSettingsChange={(updates) => handleAutoSave(updates)}
                 />
               </div>
@@ -475,6 +477,18 @@ export function SettingsPage({
                   settings={settings}
                   onAutoSave={handleAutoSave}
                 />
+              </div>
+            </SettingsBlock>
+            <SettingsBlock
+              collapsible
+              title={t("settings.advanced.privacyFilter.title")}
+              help={{
+                title: t("settings.advanced.privacyFilter.title"),
+                body: t("settings.advanced.privacyFilter.description"),
+              }}
+            >
+              <div className="rounded-panel border border-border bg-surface p-5">
+                <PrivacyFilterConfigPanel />
               </div>
             </SettingsBlock>
             <SettingsBlock
@@ -502,7 +516,13 @@ export function SettingsPage({
           </>
         );
       case "about":
-        return <AboutSection isPortable={isPortable} />;
+        return (
+          <AboutSection
+            isPortable={isPortable}
+            autoUpdateEnabled={settings?.autoUpdateEnabled ?? false}
+            onAutoSave={handleAutoSave}
+          />
+        );
     }
   };
 
