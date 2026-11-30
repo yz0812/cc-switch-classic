@@ -8,7 +8,7 @@
 
 *Classic V3-style UI on the cc-switch V4 core.*
 
-[![Classic](https://img.shields.io/badge/Classic-v1.3.0-blue)](https://github.com/yz0812/cc-switch-classic/releases)
+[![Classic](https://img.shields.io/badge/Classic-v1.3.1-blue)](https://github.com/yz0812/cc-switch-classic/releases)
 [![内核](https://img.shields.io/badge/内核-v4.0.45-green)](https://github.com/farion1231/cc-switch)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey)](#license)
 [![平台](https://img.shields.io/badge/平台-Windows%20x64%20便携版-9cf)](#下载与更新)
@@ -19,7 +19,7 @@
 
 ---
 
-> 当前版本：独立维护版 1.3.0，内核 4.0.45。正式包仅提供 Windows x64 便携版。
+> 当前版本：独立维护版 1.3.1，内核 4.0.45。正式包仅提供 Windows x64 便携版。
 
 ## 这是什么
 

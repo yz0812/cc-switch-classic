@@ -5,6 +5,10 @@ All notable changes to CC Switch will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Classic（经典版）1.3.1 — 2026-12-01
+
+- 修复首次点击“编辑供应商”时可能进入错误页的问题。编辑窗口加载期间，供应商列表会继续显示，加载完成后即可编辑。
+
 ## Classic（经典版）1.3.0 — 2026-11-30
 
 跟进内核 4.0.29 → 4.0.45。只同步功能，经典版页面结构、交互与品牌保持不变。

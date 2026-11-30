@@ -1,0 +1,12 @@
+{
+  "version": "1.3.1",
+  "items": [
+    {
+      "type": "fix",
+      "zh": "修复首次点击“编辑供应商”时可能出现错误页的问题。",
+      "zh-TW": "修正首次點選「編輯供應商」時可能出現錯誤頁面的問題。",
+      "en": "Fixed an error page that could appear when opening the provider editor for the first time.",
+      "ja": "プロバイダーの編集画面を初めて開くとエラーページが表示されることがある問題を修正。"
+    }
+  ]
+}

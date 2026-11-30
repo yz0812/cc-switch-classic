@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect } from "react";
 import type { AppId } from "@/lib/api";
 import type { ProviderEditorSave } from "@/lib/api/providers";
 import type { Provider } from "@/types";
@@ -55,15 +55,17 @@ export function EditProviderHost({
   if (!shown) return null;
 
   return (
-    <EditProviderDialog
-      open={request !== null}
-      provider={shown.provider}
-      onOpenChange={handleOpenChange}
-      onSubmit={onSubmit}
-      appId={appId}
-      isProxyTakeover={isProxyTakeover}
-      isCurrent={shown.provider.id === currentProviderId}
-      modeView={shown.modeView}
-    />
+    <Suspense fallback={null}>
+      <EditProviderDialog
+        open={request !== null}
+        provider={shown.provider}
+        onOpenChange={handleOpenChange}
+        onSubmit={onSubmit}
+        appId={appId}
+        isProxyTakeover={isProxyTakeover}
+        isCurrent={shown.provider.id === currentProviderId}
+        modeView={shown.modeView}
+      />
+    </Suspense>
   );
 }

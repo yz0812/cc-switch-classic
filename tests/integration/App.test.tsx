@@ -1,4 +1,4 @@
-import { Suspense, type ComponentType } from "react";
+import type { ComponentType } from "react";
 // 冷启动模块转换在收集阶段完成，行为测试的计时只覆盖实际交互。
 import App from "@/App";
 import { CLASSIC_VERSION } from "@/lib/classicVersion";
@@ -245,9 +245,7 @@ const renderApp = (AppComponent: ComponentType) => {
   const client = new QueryClient();
   const result = render(
     <QueryClientProvider client={client}>
-      <Suspense fallback={<div data-testid="loading">loading</div>}>
-        <AppComponent />
-      </Suspense>
+      <AppComponent />
     </QueryClientProvider>,
   );
   return { ...result, client };
@@ -308,6 +306,7 @@ describe("App integration with MSW", () => {
     );
 
     fireEvent.click(screen.getByText("edit"));
+    expect(screen.getByTestId("provider-list")).toBeVisible();
     expect(
       await screen.findByTestId("edit-provider-dialog"),
     ).toBeInTheDocument();
