@@ -86,7 +86,10 @@
 | `npx tsc --noEmit` | 通过，无输出 |
 | `npx vitest run` | 368 个测试文件、4771 个用例全部通过 |
 | `cargo test --lib codex_config::tests` | 103 个用例全部通过 |
+| `pnpm run build:renderer` | 通过（补回 Radix 依赖后） |
+| `pnpm install --frozen-lockfile` | 通过，锁文件一致 |
 
-## 六、未执行事项
+## 六、发布记录
 
-- 未 commit、未 push、未打 tag、未发布；所有改动仍在工作区，等待明确授权。
+- 已提交到 `main`，并以 `v1.3.0` 标签触发 GitHub Release（Windows x64 便携包）。
+- 首次 CI 构建失败：上游在 v4.0.45 删除了 `@radix-ui/react-accordion`、`@radix-ui/react-scroll-area`、`@radix-ui/react-tabs` 依赖，但经典版仍在 `src/components/ui/*` 中使用，导致本地 `node_modules` 残留、CI 冻结安装后无法解析。已在 `package.json` 补回这三个依赖并更新锁文件，`pnpm run build:renderer` 与 `pnpm install --frozen-lockfile` 均通过。
