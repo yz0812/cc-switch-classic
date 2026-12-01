@@ -548,7 +548,7 @@ function ReasoningLevelsEditor({
             // 和同一行的 Input、Select 同一套外观，行高才对得齐。
             className={cn(
               fieldClass,
-              "flex h-8 items-center justify-between gap-1 whitespace-nowrap text-start data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/20",
+              "flex h-9 items-center justify-between gap-1 whitespace-nowrap text-start data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/20",
             )}
           >
             <span
@@ -1790,7 +1790,7 @@ export function CodexFormFields({
   const showCatalogTiers =
     !isCopilotPreset && effectiveApiFormat === "openai_responses";
   const catalogColumns = showCatalogTiers
-    ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_6.5rem_6.5rem_36px]"
+    ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_7.5rem_7.5rem_36px]"
     : "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_140px_minmax(0,1fr)_36px]";
 
   // 模型映射 / 模型列表的行。
@@ -2154,10 +2154,7 @@ export function CodexFormFields({
             })
           }
         >
-          <SelectTrigger
-            aria-label={label}
-            className="h-7 w-full gap-1.5 px-2 text-xs"
-          >
+          <SelectTrigger aria-label={label} className="h-9 gap-1">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
