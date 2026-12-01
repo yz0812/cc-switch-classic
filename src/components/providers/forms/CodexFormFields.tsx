@@ -1787,11 +1787,22 @@ export function CodexFormFields({
     </>
   );
 
+  const showCatalogTiers =
+    !isCopilotPreset && effectiveApiFormat === "openai_responses";
+  const catalogColumns = showCatalogTiers
+    ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_6.5rem_6.5rem_36px]"
+    : "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_140px_minmax(0,1fr)_36px]";
+
   // 模型映射 / 模型列表的行。
   const renderCatalogRows = () => (
     <div className="space-y-2">
       {/* 列头：md+ 显示 */}
-      <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1fr)_140px_minmax(0,1fr)_36px] gap-2 pe-1 ps-6 text-xs font-medium text-fg-2 md:grid">
+      <div
+        className={cn(
+          "hidden gap-2 ps-5 text-xs font-medium text-fg-2 md:grid",
+          catalogColumns,
+        )}
+      >
         <span>
           {t("codexConfig.catalogColumnDisplay", {
             defaultValue: "菜单显示名",
@@ -1812,6 +1823,7 @@ export function CodexFormFields({
             defaultValue: "思考等级",
           })}
         </span>
+        {showCatalogTiers && CATALOG_TIERS.map(renderCatalogTierLabel)}
         <span />
       </div>
 
@@ -1832,7 +1844,12 @@ export function CodexFormFields({
                 id={row.rowId}
                 canDrag={catalogRows.length > 1}
               >
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_140px_minmax(0,1fr)_36px]">
+                <div
+                  className={cn(
+                    "grid grid-cols-1 items-center gap-2",
+                    catalogColumns,
+                  )}
+                >
                   <Input
                     value={row.displayName ?? ""}
                     onChange={(event) =>
@@ -1906,6 +1923,13 @@ export function CodexFormFields({
                       })
                     }
                   />
+                  {showCatalogTiers && (
+                    <div className="grid grid-cols-2 gap-2 text-xs text-fg-2 md:contents">
+                      {CATALOG_TIERS.map((tier) =>
+                        renderCatalogTierSelect(row, index, tier),
+                      )}
+                    </div>
+                  )}
                   <HoverTip
                     content={t("common.delete", { defaultValue: "删除" })}
                   >
@@ -1920,14 +1944,6 @@ export function CodexFormFields({
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </HoverTip>
-                  {!isCopilotPreset &&
-                    effectiveApiFormat === "openai_responses" && (
-                      <div className="col-span-full flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-fg-2">
-                        {CATALOG_TIERS.map((tier) =>
-                          renderCatalogTierSelect(row, index, tier),
-                        )}
-                      </div>
-                    )}
                   <GptContextWindowHint
                     modelId={row.model}
                     contextWindow={row.contextWindow}
@@ -2092,35 +2108,44 @@ export function CodexFormFields({
 
   // 模型列表每行的 Fast / Lite：不选（默认）就不写这个键，两个都默认关（模型列表里的模型
   // 不带速度档、不用 Lite）。只给原生 Responses：转换协议不认这些字段。
+  const catalogTierLabel = (tier: CatalogTier) =>
+    tier === "fast"
+      ? t("codexConfig.catalogFastLabel", { defaultValue: "Fast" })
+      : t("codexConfig.catalogLiteLabel", { defaultValue: "Lite" });
+
+  const renderCatalogTierLabel = (tier: CatalogTier) => {
+    const label = catalogTierLabel(tier);
+    return (
+      <div key={tier} className="flex items-center gap-0.5">
+        <span>{label}</span>
+        <HelpTip title={label}>
+          {tier === "fast"
+            ? t("codexConfig.catalogFastHint", {
+                defaultValue:
+                  "开启后这个模型在 Codex 里可以选 Fast 速度档，请求会带 service_tier=priority；官方 GPT 模型沿用官方的速度档。只有转发官方 ChatGPT 账号的中转（如 CPA）才认，会更快消耗额度；其他上游可能报错或按更高价计费。Codex 桌面版要登录 ChatGPT 才显示 Fast：在桌面版登录后，打开设置里的「非接管切换时保留官方登录」（或使用路由模式），请求仍发往这张卡；不登录时只有命令行版能用（/fast）。之前在官方卡下选过的 Fast 会立刻在这家生效。聚合模式下也生效。改完需要重启 Codex。",
+              })
+            : t("codexConfig.catalogLiteHint", {
+                defaultValue:
+                  "开启后 Codex 用 Responses Lite 格式请求这个模型：工具定义放进输入、带上全部轮次的推理，用量按包含历史推理计算，不会因为重复估算推理而提前压缩上下文。只有转发官方 ChatGPT 账号的中转认这种格式；其他上游可能丢工具或报错，那就保持默认。改完需要重启 Codex。",
+              })}
+        </HelpTip>
+      </div>
+    );
+  };
+
   const renderCatalogTierSelect = (
     row: CodexCatalogRow,
     index: number,
     tier: CatalogTier,
   ) => {
-    const label =
-      tier === "fast"
-        ? t("codexConfig.catalogFastLabel", { defaultValue: "Fast" })
-        : t("codexConfig.catalogLiteLabel", { defaultValue: "Lite" });
+    const label = catalogTierLabel(tier);
     const defaultLabel = t("codexConfig.tierDefaultOff", {
       defaultValue: "默认（关）",
     });
     const value = row[tier];
     return (
-      <div key={tier} className="flex items-center gap-1.5">
-        <div className="flex items-center gap-0.5">
-          <span>{label}</span>
-          <HelpTip title={label}>
-            {tier === "fast"
-              ? t("codexConfig.catalogFastHint", {
-                  defaultValue:
-                    "开启后这个模型在 Codex 里可以选 Fast 速度档，请求会带 service_tier=priority；官方 GPT 模型沿用官方的速度档。只有转发官方 ChatGPT 账号的中转（如 CPA）才认，会更快消耗额度；其他上游可能报错或按更高价计费。Codex 桌面版要登录 ChatGPT 才显示 Fast：在桌面版登录后，打开设置里的「非接管切换时保留官方登录」（或使用路由模式），请求仍发往这张卡；不登录时只有命令行版能用（/fast）。之前在官方卡下选过的 Fast 会立刻在这家生效。聚合模式下也生效。改完需要重启 Codex。",
-                })
-              : t("codexConfig.catalogLiteHint", {
-                  defaultValue:
-                    "开启后 Codex 用 Responses Lite 格式请求这个模型：工具定义放进输入、带上全部轮次的推理，用量按包含历史推理计算，不会因为重复估算推理而提前压缩上下文。只有转发官方 ChatGPT 账号的中转认这种格式；其他上游可能丢工具或报错，那就保持默认。改完需要重启 Codex。",
-                })}
-          </HelpTip>
-        </div>
+      <div key={tier} className="grid min-w-0 gap-1">
+        <div className="md:hidden">{renderCatalogTierLabel(tier)}</div>
         <Select
           value={value === undefined ? TIER_DEFAULT : String(value)}
           onValueChange={(next) =>
@@ -2131,7 +2156,7 @@ export function CodexFormFields({
         >
           <SelectTrigger
             aria-label={label}
-            className="h-7 w-auto gap-1.5 px-2 text-xs"
+            className="h-7 w-full gap-1.5 px-2 text-xs"
           >
             <SelectValue />
           </SelectTrigger>
