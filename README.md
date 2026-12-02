@@ -8,10 +8,10 @@
 
 *Classic V3-style UI on the cc-switch V4 core.*
 
-[![Classic](https://img.shields.io/badge/Classic-v1.3.1-blue)](https://github.com/yz0812/cc-switch-classic/releases)
+[![Classic](https://img.shields.io/badge/Classic-v1.3.2-blue)](https://github.com/yz0812/cc-switch-classic/releases)
 [![内核](https://img.shields.io/badge/内核-v4.0.45-green)](https://github.com/farion1231/cc-switch)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey)](#license)
-[![平台](https://img.shields.io/badge/平台-Windows%20x64%20便携版-9cf)](#下载与更新)
+[![平台](https://img.shields.io/badge/平台-Windows%20x64%20%7C%20macOS%20ARM64-9cf)](#下载与更新)
 
 [下载最新版](https://github.com/yz0812/cc-switch-classic/releases/latest) · [更新日志](https://github.com/yz0812/cc-switch-classic/releases) · [上游项目](https://github.com/farion1231/cc-switch)
 
@@ -19,7 +19,7 @@
 
 ---
 
-> 当前版本：独立维护版 1.3.1，内核 4.0.45。正式包仅提供 Windows x64 便携版。
+> 当前版本：独立维护版 1.3.2，内核 4.0.45。正式包提供 Windows x64 便携版与 macOS ARM64 应用包。
 
 ## 这是什么
 
@@ -87,10 +87,11 @@
 
 ## 下载与更新
 
-1. 正式发布后，到 [Releases](https://github.com/yz0812/cc-switch-classic/releases/latest) 下载唯一产物 `CC-Switch-Classic-v{版本}-Windows-Portable.zip`（Windows x64）。
-2. 解压后运行 `cc-switch.exe`，保留同目录的 `portable.ini`。系统需要已安装 Microsoft Edge WebView2 Runtime。
-3. 在 Actions → Release → Run workflow 可手动构建，完成后从 `windows-x64-portable` artifact 下载；手动运行不会创建 Release。
-4. 本维护分支只发布便携 ZIP，更新时下载新包；不提供安装器、其他平台包或 `latest.json` 签名更新清单。
+1. 正式发布后，到 [Releases](https://github.com/yz0812/cc-switch-classic/releases/latest) 下载对应平台的产物：
+   - Windows x64：`CC-Switch-Classic-v{版本}-Windows-Portable.zip`。解压后运行 `cc-switch.exe`，保留同目录的 `portable.ini`；系统需要已安装 Microsoft Edge WebView2 Runtime。
+   - macOS ARM64（Apple Silicon）：`CC-Switch-Classic-v{版本}-macOS-ARM64.zip`。解压后把 App 拖入「应用程序」。包未做 Apple 签名与公证，首次启动请按住 Control 点击 App 再选「打开」；仍被拦截时可在终端执行 `xattr -cr "/Applications/CC Switch Classic.app"`。
+2. 在 Actions → Release → Run workflow 可手动构建，完成后分别从 `windows-x64-portable` 与 `macos-arm64-app` artifact 下载；手动运行不会创建 Release。
+3. 本维护分支只发布便携 ZIP，更新时下载新包；不提供安装器或 `latest.json` 签名更新清单。
 
 ## 与上游的关系
 

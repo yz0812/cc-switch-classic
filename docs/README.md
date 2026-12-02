@@ -31,4 +31,6 @@
 
 [独立维护版 Windows 便携包](decisions/implemented/process/2026-11-17-windows-portable-release.md)：主分支维护、单一 Windows x64 产物、手动构建与标签发布边界。
 
+[增加 macOS ARM64 发布产物](decisions/implemented/process/2026-12-02-macos-arm-release.md)：Apple Silicon 应用 ZIP、ad-hoc 签名与未公证边界。
+
 [Antigravity CLI 的终端路由和聚合](decisions/implemented/feature/2026-11-28-agy-terminal-routing.md) 记录按会话选择供应商的依据和验证方式。

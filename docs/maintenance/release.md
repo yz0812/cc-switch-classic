@@ -33,20 +33,21 @@
 - [ ] 应用内发布链接使用经典版版本，可用更新链接使用目标更新版本；核对指向本项目。
 - [ ] 获取远端主分支并复核内容，推送已验证提交；确认标签指向相同提交，再创建 v{产品版本}（产品版本标签）。
 
-## 4. Windows 便携版边界
+## 4. Windows 便携版与 macOS ARM64 边界
 
-本独立维护分支仅构建 Windows x64 便携 ZIP。用户的单平台便携包要求取代原多平台安装器发布规则；其他平台的源码和常规 CI 测试不因此删除。
+本独立维护分支发布 Windows x64 便携 ZIP 与 macOS ARM64（Apple Silicon）应用 ZIP。用户的单平台便携包要求取代原多平台安装器发布规则；其他平台的源码和常规 CI 测试不因此删除。
 
-- `release.yml` 使用 `windows-2022` 和显式 `x86_64-pc-windows-msvc` 目标，运行 `pnpm tauri build --target x86_64-pc-windows-msvc --no-bundle -- --locked`。不执行安装器打包、不要求 Tauri 签名私钥、不生成 `.sig` 或 `latest.json`。
-- 手动触发仅构建并上传 `windows-x64-portable` artifact，不创建 GitHub Release。推送 `v*` 标签才发布；标签必须与前后端 Classic 版本常量一致，并有更新摘要与 CHANGELOG 小节。
+- `release.yml` 的 Windows 作业使用 `windows-2022` 和显式 `x86_64-pc-windows-msvc` 目标，运行 `pnpm tauri build --target x86_64-pc-windows-msvc --no-bundle -- --locked`。不执行安装器打包、不要求 Tauri 签名私钥、不生成 `.sig` 或 `latest.json`。
+- macOS 作业使用 `macos-14`（Apple Silicon）和显式 `aarch64-apple-darwin` 目标，运行 `pnpm tauri build --target aarch64-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked`，再用 ad-hoc 签名和 `ditto` 打包为 `.app` ZIP。不生成 `.dmg`、不上传安装器、不生成更新清单。
+- 手动触发仅构建并上传 `windows-x64-portable` 与 `macos-arm64-app` artifact，不创建 GitHub Release。推送 `v*` 标签才发布；标签必须与前后端 Classic 版本常量一致，并有更新摘要与 CHANGELOG 小节。
 - 产物名称使用 Classic 版本常量，不使用可能含斜杠的分支名，也不使用内核版本。
 - 应用下载、便携更新链接和发布说明指向 `yz0812/cc-switch-classic`。没有签名更新清单时，版本查询沿用 GitHub Releases API 回退；便携版通过下载 ZIP 更新。已有的签名校验机制不放宽。
-- 当前流程不生成安装器。将来恢复安装版自动更新时，必须为本仓库配置独立签名材料、更新清单并验证更新链路；不得沿用他人的私钥或关闭签名校验。
+- macOS 包未做 Apple 签名与公证，首次启动需用户按住 Control 打开；流程不得伪称已签名或已公证。当前流程不生成安装器。将来恢复安装版自动更新时，必须为本仓库配置独立签名材料、更新清单并验证更新链路；不得沿用他人的私钥或关闭签名校验。
 
 ## 5. 发布产物验收
 
-- 只上传 `CC-Switch-Classic-v{classic}-Windows-Portable.zip` 一个文件，ZIP 根目录必须含 `cc-switch.exe` 与 `portable.ini`。
-- 可执行文件不存在或为空时打包必须失败；不得上传历史缓存、用户配置或空包。
-- 保留 `portable.ini` 使应用识别便携模式。运行环境需要 Microsoft Edge WebView2 Runtime，ZIP 不内嵌运行时安装器。
+- 只上传两个文件：`CC-Switch-Classic-v{classic}-Windows-Portable.zip` 与 `CC-Switch-Classic-v{classic}-macOS-ARM64.zip`。Windows ZIP 根目录必须含 `cc-switch.exe` 与 `portable.ini`；macOS ZIP 根目录必须含 `CC Switch Classic.app`。
+- 可执行文件或 `.app` 不存在、为空时打包必须失败；不得上传历史缓存、用户配置或空包。
+- 保留 `portable.ini` 使应用识别便携模式。Windows 运行环境需要 Microsoft Edge WebView2 Runtime，ZIP 不内嵌运行时安装器。macOS 包使用 ad-hoc 签名，不承诺通过 Gatekeeper 自动放行。
 - 正式发布保持非预发布；手动打包仅作为构建验证。推送主分支不等于授权创建版本标签或发布版本。
-- 验证打包脚本的成功与失败路径、最终 ZIP 内容、工作流对应的提交，以及真实 Windows 启动。仅有脚本夹具测试不能证明程序可启动。
+- 验证打包脚本的成功与失败路径、最终 ZIP 内容、工作流对应的提交，以及真实 Windows 与 macOS 启动。仅有脚本夹具测试不能证明程序可启动。

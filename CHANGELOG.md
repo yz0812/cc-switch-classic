@@ -5,6 +5,18 @@ All notable changes to CC Switch will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Classic（经典版）1.3.2 — 2026-12-02
+
+### 修复
+
+- Codex 供应商编辑器中，Fast 与 Lite 档位改为与模型字段同排显示，减少纵向堆叠。
+- 统一模型行下拉框的高度与间距，改善表单对齐。
+
+### 发布
+
+- Windows x64 便携 ZIP 与 macOS ARM64 应用包同时发布；macOS 包未签名，首次启动需手动允许。
+- Windows 运行环境仍需 Microsoft Edge WebView2 Runtime。
+
 ## Classic（经典版）1.3.1 — 2026-12-01
 
 - 修复首次点击“编辑供应商”时可能进入错误页的问题。编辑窗口加载期间，供应商列表会继续显示，加载完成后即可编辑。

@@ -27,6 +27,7 @@ if (Number.isNaN(pubDate.getTime())) {
 // Longer suffixes must come before their shorter counterparts
 // (e.g. -Windows-arm64.msi before -Windows.msi).
 const RULES = [
+  { suffix: '-macOS-ARM64.zip', platform: 'macos', kind: 'zip', arch: 'arm64' },
   { suffix: '-macOS.dmg', platform: 'macos', kind: 'dmg', arch: 'universal' },
   { suffix: '-macOS.zip', platform: 'macos', kind: 'zip', arch: 'universal' },
   { suffix: '-Windows-arm64-Portable.zip', platform: 'windows', kind: 'portable', arch: 'arm64' },
