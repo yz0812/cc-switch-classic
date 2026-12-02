@@ -10,6 +10,8 @@ Status: implemented（已实施）
 
 在 `release.yml` 增加 `macos-26`（Apple Silicon；`macos-14` 已停止提供，`macos-15` 的 arm64 队列实测连续两次在 15 分钟后被取消）作业，显式使用 `aarch64-apple-darwin` 目标构建 `.app` bundle。为避开 Tauri updater 的签名私钥要求，构建时用 `--config` 关闭 `bundle.createUpdaterArtifacts`；随后以 ad-hoc 签名（`codesign --sign -`）和 `ditto` 打包为 `CC-Switch-Classic-v{Classic版本}-macOS-ARM64.zip`。
 
+2026-12-02 实际发版时，GitHub 发生 hosted macOS runner 容量事件（[actions/runner#4833](https://github.com/actions/runner/issues/4833)）：`macos-26` 作业同样在排队约 15 分钟后被取消，且没有分配 runner。Windows 产物不受影响；对失败的 macOS 作业重试，第 4 次成功分配到 runner 并完成构建。发布时按此方式重试，不要重建 Windows 产物。
+
 发布作业依赖 Windows 与 macOS 两个构建作业，校验两个 ZIP 都存在后一次性上传，Release 正文分别说明两个平台的下载与启动方式。手动触发仍只上传 Actions artifact，不创建 Release。
 
 仍不生成 `.dmg`、安装器、`.sig` 或 `latest.json`；macOS 包未做 Apple 开发者签名与公证，首次启动需用户手动放行。版本、摘要与标签规则沿用原有 Classic 版本口径。
