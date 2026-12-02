@@ -38,7 +38,7 @@
 本独立维护分支发布 Windows x64 便携 ZIP 与 macOS ARM64（Apple Silicon）应用 ZIP。用户的单平台便携包要求取代原多平台安装器发布规则；其他平台的源码和常规 CI 测试不因此删除。
 
 - `release.yml` 的 Windows 作业使用 `windows-2022` 和显式 `x86_64-pc-windows-msvc` 目标，运行 `pnpm tauri build --target x86_64-pc-windows-msvc --no-bundle -- --locked`。不执行安装器打包、不要求 Tauri 签名私钥、不生成 `.sig` 或 `latest.json`。
-- macOS 作业使用 `macos-14`（Apple Silicon）和显式 `aarch64-apple-darwin` 目标，运行 `pnpm tauri build --target aarch64-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked`，再用 ad-hoc 签名和 `ditto` 打包为 `.app` ZIP。不生成 `.dmg`、不上传安装器、不生成更新清单。
+- macOS 作业使用 `macos-15`（Apple Silicon，GitHub 已停止提供 `macos-14` arm64 runner）和显式 `aarch64-apple-darwin` 目标，运行 `pnpm tauri build --target aarch64-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked`，再用 ad-hoc 签名和 `ditto` 打包为 `.app` ZIP。不生成 `.dmg`、不上传安装器、不生成更新清单。
 - 手动触发仅构建并上传 `windows-x64-portable` 与 `macos-arm64-app` artifact，不创建 GitHub Release。推送 `v*` 标签才发布；标签必须与前后端 Classic 版本常量一致，并有更新摘要与 CHANGELOG 小节。
 - 产物名称使用 Classic 版本常量，不使用可能含斜杠的分支名，也不使用内核版本。
 - 应用下载、便携更新链接和发布说明指向 `yz0812/cc-switch-classic`。没有签名更新清单时，版本查询沿用 GitHub Releases API 回退；便携版通过下载 ZIP 更新。已有的签名校验机制不放宽。
