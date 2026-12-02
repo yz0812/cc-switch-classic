@@ -8,7 +8,7 @@ Status: implemented（已实施）
 
 ## Decision（决定）
 
-在 `release.yml` 增加 `macos-15`（Apple Silicon；GitHub 已停止提供 `macos-14` arm64 runner）作业，显式使用 `aarch64-apple-darwin` 目标构建 `.app` bundle。为避开 Tauri updater 的签名私钥要求，构建时用 `--config` 关闭 `bundle.createUpdaterArtifacts`；随后以 ad-hoc 签名（`codesign --sign -`）和 `ditto` 打包为 `CC-Switch-Classic-v{Classic版本}-macOS-ARM64.zip`。
+在 `release.yml` 增加 `macos-26`（Apple Silicon；`macos-14` 已停止提供，`macos-15` 的 arm64 队列实测连续两次在 15 分钟后被取消）作业，显式使用 `aarch64-apple-darwin` 目标构建 `.app` bundle。为避开 Tauri updater 的签名私钥要求，构建时用 `--config` 关闭 `bundle.createUpdaterArtifacts`；随后以 ad-hoc 签名（`codesign --sign -`）和 `ditto` 打包为 `CC-Switch-Classic-v{Classic版本}-macOS-ARM64.zip`。
 
 发布作业依赖 Windows 与 macOS 两个构建作业，校验两个 ZIP 都存在后一次性上传，Release 正文分别说明两个平台的下载与启动方式。手动触发仍只上传 Actions artifact，不创建 Release。
 

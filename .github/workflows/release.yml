@@ -152,11 +152,11 @@ jobs:
 
   # macOS ARM64（Apple Silicon）应用包。仓库没有 Apple 签名材料，这里用 ad-hoc 签名
   # 打包成可拖入「应用程序」的 .app ZIP；首次启动仍需用户手动放行。
-  # GitHub 已停止提供 macos-14（arm64）runner，统一使用 macos-15。
+  # macos-15 的 arm64 队列连续两次在 15 分钟后被取消，改用当前的 macos-26（arm64）。
   release-macos:
     name: Build macOS ARM64 app ZIP
     needs: whats-new-check
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       CARGO_BUILD_JOBS: "2"
