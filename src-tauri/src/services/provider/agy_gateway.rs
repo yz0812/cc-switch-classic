@@ -80,8 +80,23 @@ pub(crate) async fn launch(
                 catalog.insert(key.clone(), agy_config::catalog_entry(&key, &label));
             }
         }
-    } else if let Some(id) = &default_custom {
-        catalog.insert(id.clone(), agy_config::catalog_entry(id, id));
+    } else {
+        use crate::live::project::agy::{gateway_default_model, gateway_model_ids};
+        let options = default
+            .settings_config
+            .get("gateway")
+            .and_then(Value::as_object);
+        let mut ids = gateway_model_ids(options);
+        ids.retain(|id| agy_config::is_model_id(id));
+        if let Some(id) = gateway_default_model(options, &ids) {
+            selected = Some(id);
+            pass_model = true;
+        } else if let Some(id) = default_custom {
+            ids.push(id);
+        }
+        for id in ids {
+            catalog.insert(id.clone(), agy_config::catalog_entry(&id, &id));
+        }
     }
     let info = state.proxy_service.start().await?;
     let origin = crate::services::proxy::proxy_origin(&info.address, info.port);

@@ -543,6 +543,38 @@ fn gemini_thinking_control(model: &str) -> Option<GeminiThinkingControl> {
     None
 }
 
+/// agy 1.3.5 给自定义 Gemini 模型统一发送数字预算；按实际目标模型的能力处理。
+pub(crate) fn normalize_agy_thinking(model: &str, body: &mut Value) -> bool {
+    let Some(GeminiThinkingControl::Level { minimal, medium }) = gemini_thinking_control(model)
+    else {
+        return false;
+    };
+    let Some(config) = body
+        .pointer_mut("/generationConfig/thinkingConfig")
+        .and_then(Value::as_object_mut)
+    else {
+        return false;
+    };
+    let Some(budget) = config.get("thinkingBudget").and_then(Value::as_i64) else {
+        return false;
+    };
+    if budget < -1 {
+        return false;
+    }
+    config.remove("thinkingBudget");
+    // -1 是自动预算，省略档位即可由模型决定；客户端显式指定的档位优先。
+    if budget >= 0 && !config.contains_key("thinkingLevel") {
+        let level = match budget {
+            0 if minimal => "MINIMAL",
+            0..4000 => "LOW",
+            4000..16000 if medium => "MEDIUM",
+            _ => "HIGH",
+        };
+        config.insert("thinkingLevel".into(), json!(level));
+    }
+    true
+}
+
 fn convert_messages_to_contents(
     messages: &[Value],
     shadow_turns: &[GeminiAssistantTurn],

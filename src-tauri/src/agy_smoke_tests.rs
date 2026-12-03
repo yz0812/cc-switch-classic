@@ -1,7 +1,7 @@
 //! Explicit opt-in native smoke test. Never reads the real database itself.
-use crate::{agy_config, app_config::AppType, database::Database, provider::Provider};
 #[cfg(unix)]
 use crate::test_support::TestHome;
+use crate::{agy_config, app_config::AppType, database::Database, provider::Provider};
 use serde_json::{json, Value};
 use std::{fs, path::Path, sync::Arc};
 
@@ -252,16 +252,25 @@ async fn custom_model_routes_to_the_selected_agy_provider() {
     for name in ["alpha", "beta"] {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        let upstream = move |uri: Uri, headers: HeaderMap| async move {
+        let upstream = move |uri: Uri,
+                             headers: HeaderMap,
+                             axum::Json(request): axum::Json<Value>| async move {
             let has_key = headers
                 .get("x-goog-api-key")
                 .and_then(|value| value.to_str().ok())
                 == Some(name);
             let selected = uri.path() == "/v1beta/models/gemini-4-carbon:streamGenerateContent";
-            let marker = if has_key && selected {
-                name
+            let marker = if has_key
+                && selected
+                && request
+                    .pointer("/generationConfig/thinkingConfig/thinkingBudget")
+                    .is_some()
+            {
+                format!("{name}-budget")
+            } else if has_key && selected {
+                name.to_string()
             } else {
-                "auxiliary"
+                "auxiliary".to_string()
             };
             let body = json!({
                 "candidates": [{"index": 0, "content": {"role":"model","parts":[{"text":marker}]}, "finishReason":"STOP"}],
@@ -330,12 +339,38 @@ async fn custom_model_routes_to_the_selected_agy_provider() {
             )
             .await;
             let result: Value = serde_json::from_slice(&output.stdout).unwrap();
-            assert_eq!(
-                result["response"].as_str().unwrap_or("").trim(),
-                card.id,
+            let response = result["response"].as_str().unwrap_or("").trim();
+            // 直连由原生 CLI 决定参数；经 CCS 的两种模式必须已清除 Carbon 的旧预算。
+            assert!(
+                response == card.id
+                    || (mode.is_none() && response == format!("{}-budget", card.id)),
                 "{mode:?} {result}"
             );
         }
     }
+    let mut edited = cards[0].clone();
+    edited.settings_config["gateway"] = json!({
+        "models":["gemini-4-neon", "gemini-4-neon-cc-format"],
+        "defaultModel":"gemini-4-neon-cc-format"
+    });
+    db.save_provider(&AppType::Agy, &edited).unwrap();
+    let launch = agy_gateway::launch(&state, &edited, GatewayMode::Route)
+        .await
+        .unwrap();
+    assert_eq!(launch.model.as_deref(), Some("gemini-4-neon-cc-format"));
+    let output = native(&bin, home, &launch, &["models"]).await;
+    assert!(output.status.success());
+    let list = String::from_utf8(output.stdout).unwrap();
+    for id in ["gemini-4-neon", "gemini-4-neon-cc-format"] {
+        assert!(list.split_whitespace().any(|word| word == id), "{list}");
+    }
+    let path = launch
+        .gemini_dir
+        .unwrap()
+        .join("antigravity-cli/settings.json");
+    let settings: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    assert!(settings["customModelsConfig"]["customModels"]
+        .get("gemini-4-carbon")
+        .is_none());
     state.proxy_service.stop().await.unwrap();
 }

@@ -2689,10 +2689,10 @@ pub async fn handle_gemini(
     let method = parts.method.clone();
     let headers = parts.headers;
     let extensions = parts.extensions;
-    let body_bytes = read_request_body_limited(req_body, MAX_REQUEST_BODY_BYTES).await?;
+    let mut body_bytes = read_request_body_limited(req_body, MAX_REQUEST_BODY_BYTES).await?;
     // GET 类只读端点（/v1beta/models、/v1beta/models/<model> 等）没有请求体，
     // 不能强制 parse 为 JSON —— 否则空 body 会被拒绝。
-    let body: Value = if body_bytes.is_empty() {
+    let mut body: Value = if body_bytes.is_empty() {
         Value::Null
     } else {
         serde_json::from_slice(&body_bytes)
@@ -2724,6 +2724,15 @@ pub async fn handle_gemini(
             ));
         }
         let target = crate::services::provider::agy_gateway::resolve(&state.db, token, requested)?;
+        if super::providers::transform_gemini::normalize_agy_thinking(
+            &target.upstream_model,
+            &mut body,
+        ) {
+            // ForwardBody 的重试从字节重建；首发和重试必须使用同一份修正结果。
+            body_bytes = serde_json::to_vec(&body)
+                .map_err(|e| ProxyError::Internal(format!("Failed to encode Gemini request: {e}")))?
+                .into();
+        }
         let endpoint = format!("/{prefix}/models/{}:{action}", target.upstream_model);
         (AppType::Agy, "agy", "Antigravity", Some(target), endpoint)
     } else {

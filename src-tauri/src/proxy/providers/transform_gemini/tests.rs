@@ -1,6 +1,32 @@
 use super::*;
 
 #[test]
+fn agy_thinking_uses_the_resolved_models_controls() {
+    for (model, budget, level, changed, expected) in [
+        ("gemini-4-carbon", -1, None, true, None),
+        ("gemini-4-carbon", 0, None, true, Some("LOW")),
+        ("gemini-4-carbon", 8192, None, true, Some("MEDIUM")),
+        ("gemini-4-carbon", 24576, None, true, Some("HIGH")),
+        ("gemini-4-carbon", 8192, Some("HIGH"), true, Some("HIGH")),
+        ("gemini-3-pro-preview", 8192, None, true, Some("HIGH")),
+        ("gemini-2.5-pro", 8192, None, false, None),
+        ("other-model", -1, None, false, None),
+    ] {
+        let mut config = json!({"includeThoughts":true,"thinkingBudget":budget});
+        if let Some(level) = level {
+            config["thinkingLevel"] = json!(level);
+        }
+        let mut body = json!({"generationConfig":{"thinkingConfig":config}});
+        assert_eq!(normalize_agy_thinking(model, &mut body), changed);
+        let result = &body["generationConfig"]["thinkingConfig"];
+        assert_eq!(result["includeThoughts"], true);
+        assert_eq!(result.get("thinkingBudget").is_none(), changed);
+        assert_eq!(result["thinkingLevel"].as_str(), expected);
+        assert!(!normalize_agy_thinking(model, &mut body));
+    }
+}
+
+#[test]
 fn anthropic_to_gemini_maps_system_and_messages() {
     let input = json!({
         "model": "gemini-2.5-pro",

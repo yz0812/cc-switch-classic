@@ -173,22 +173,34 @@ fn custom_headers(
     headers
 }
 
-fn models_block(options: Option<&Map<String, Value>>) -> Option<Value> {
+pub(crate) fn gateway_model_ids(options: Option<&Map<String, Value>>) -> Vec<String> {
     let mut ids: Vec<String> = Vec::new();
-    for id in options?
-        .get("models")?
-        .as_array()?
-        .iter()
-        .filter_map(trimmed)
-    {
+    let Some(models) = options
+        .and_then(|o| o.get("models"))
+        .and_then(Value::as_array)
+    else {
+        return ids;
+    };
+    for id in models.iter().filter_map(trimmed) {
         if !ids.contains(&id) {
             ids.push(id);
         }
     }
-    let first = ids.first()?.clone();
-    let default = option_text(options, "defaultModel")
+    ids
+}
+
+pub(crate) fn gateway_default_model(
+    options: Option<&Map<String, Value>>,
+    ids: &[String],
+) -> Option<String> {
+    option_text(options, "defaultModel")
         .filter(|id| ids.contains(id))
-        .unwrap_or(first);
+        .or_else(|| ids.first().cloned())
+}
+
+fn models_block(options: Option<&Map<String, Value>>) -> Option<Value> {
+    let ids = gateway_model_ids(options);
+    let default = gateway_default_model(options, &ids)?;
     let list: Vec<Value> = ids.iter().map(|id| json!({ "modelId": id })).collect();
     Some(json!({ "defaultModelId": default, "list": list }))
 }

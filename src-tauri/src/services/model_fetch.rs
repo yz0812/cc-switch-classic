@@ -66,7 +66,7 @@ fn is_non_chat_model(entry: &ModelEntry) -> bool {
 
 /// `models[]` 条目对应的模型 id：`slug` 优先，回退 OpenAI 风格的 `id`；
 /// 非数组、非对象、非字符串或空串一律跳过，绝不报错。
-fn catalog_model_ids(models: Option<serde_json::Value>) -> Vec<String> {
+fn catalog_model_ids(models: Option<serde_json::Value>, gemini_catalog: bool) -> Vec<String> {
     let Some(serde_json::Value::Array(entries)) = models else {
         return Vec::new();
     };
@@ -77,10 +77,11 @@ fn catalog_model_ids(models: Option<serde_json::Value>) -> Vec<String> {
                 .iter()
                 .find_map(|k| m.get(k)?.as_str().filter(|s| !s.is_empty()))
                 .or_else(|| {
-                    m.get("name")?
-                        .as_str()?
-                        .strip_prefix("models/")
-                        .filter(|s| !s.is_empty())
+                    let name = m.get("name")?.as_str()?;
+                    if let Some(id) = name.strip_prefix("models/") {
+                        return Some(id).filter(|s| !s.is_empty());
+                    }
+                    (gemini_catalog && crate::agy_config::is_model_id(name)).then_some(name)
                 })
         })
         .map(str::to_string)
@@ -177,7 +178,7 @@ pub async fn fetch_models(
                     })
                     .collect()
             } else {
-                catalog_model_ids(resp.models)
+                catalog_model_ids(resp.models, api_format == Some("google-generative-ai"))
                     .into_iter()
                     .map(|id| FetchedModel { id, owned_by: None })
                     .collect()
@@ -809,11 +810,27 @@ mod tests {
 
     #[test]
     fn agy_google_model_catalog_keeps_other_protocol_ids() {
-        let models = catalog_model_ids(Some(serde_json::json!([
-            {"name":"models/gemini-test"}, {"id":"models/custom-id"},
-            {"slug":"slug","name":"models/ignored"}, {"name":"Display name"}
-        ])));
+        let models = catalog_model_ids(
+            Some(serde_json::json!([
+                {"name":"models/gemini-test"}, {"id":"models/custom-id"},
+                {"slug":"slug","name":"models/ignored"}, {"name":"Display name"}
+            ])),
+            true,
+        );
         assert_eq!(models, ["gemini-test", "models/custom-id", "slug"]);
+    }
+
+    #[test]
+    fn bare_model_names_are_ids_only_for_gemini_catalogs() {
+        let response = serde_json::json!([
+            {"name":"gemini-4-carbon", "baseModelId":"gemini-4-carbon"},
+            {"name":"models/gemini-native"}, {"name":"Display name"}, {"name":""}
+        ]);
+        assert_eq!(
+            catalog_model_ids(Some(response.clone()), true),
+            ["gemini-4-carbon", "gemini-native"]
+        );
+        assert_eq!(catalog_model_ids(Some(response), false), ["gemini-native"]);
     }
 
     #[test]
@@ -826,7 +843,7 @@ mod tests {
             {}
         ]}"#;
         let resp: ModelsResponse = serde_json::from_str(json).unwrap();
-        let ids = catalog_model_ids(resp.models);
+        let ids = catalog_model_ids(resp.models, false);
         assert_eq!(
             ids,
             vec!["glm-4.7".to_string(), "openai-shaped".to_string()]
@@ -850,6 +867,9 @@ mod tests {
         // 无 data 时：非字符串 id 跳过，slug 照常可用
         let resp: ModelsResponse =
             serde_json::from_str(r#"{"models":[{"slug":"glm","id":123}]}"#).unwrap();
-        assert_eq!(catalog_model_ids(resp.models), vec!["glm".to_string()]);
+        assert_eq!(
+            catalog_model_ids(resp.models, false),
+            vec!["glm".to_string()]
+        );
     }
 }
