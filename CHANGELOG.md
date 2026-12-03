@@ -5,6 +5,11 @@ All notable changes to CC Switch will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Classic（经典版）1.3.3 — 2026-12-03
+
+- 补充 Antigravity 会话计时排查说明。核对同一数据根目录中的 `brain/<会话ID>/.system_generated/logs/transcript_full.jsonl` 与 `conversations/<会话ID>.db`，两个位置的会话 ID 应一致。说明同时列出首字和速度的显示条件。
+- 发布维护手册记录了 GitHub macOS 构建节点排队超时后的重试步骤。本版内核为 4.0.45。
+
 ## Classic（经典版）1.3.2 — 2026-12-02
 
 ### 修复

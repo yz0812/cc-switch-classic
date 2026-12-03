@@ -1,0 +1,12 @@
+{
+  "version": "1.3.3",
+  "items": [
+    {
+      "type": "improve",
+      "zh": "文档补充了 Antigravity 会话文件配对方法及首字、速度的显示条件。",
+      "zh-TW": "文件說明 Antigravity 檔案配對方式與首字、速度的顯示條件。",
+      "en": "Docs explain how to match Antigravity session files and when timing and speed are shown.",
+      "ja": "Antigravity のファイルの対応関係と初回応答時間・速度の表示条件を文書化しました。"
+    }
+  ]
+}
