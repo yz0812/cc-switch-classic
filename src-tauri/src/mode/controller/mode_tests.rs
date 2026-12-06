@@ -6850,7 +6850,6 @@ async fn codex_adding_a_keyless_first_provider_is_refused() {
     assert_eq!(codex_text(), before);
 }
 
-
 #[tokio::test]
 #[serial]
 async fn promoted_codex_member_keeps_its_exact_fast_alias() {
@@ -6881,9 +6880,7 @@ async fn promoted_codex_member_keeps_its_exact_fast_alias() {
     };
     let original = entry().unwrap();
     assert_eq!(original["visibility"], "list");
-    set_route(&state, &AppType::Codex, "relay")
-        .await
-        .unwrap();
+    set_route(&state, &AppType::Codex, "relay").await.unwrap();
     let hidden = entry().unwrap();
     assert_eq!(hidden["visibility"], "hide");
     assert_eq!(hidden["service_tiers"], original["service_tiers"]);
@@ -6905,4 +6902,3 @@ async fn promoted_codex_member_keeps_its_exact_fast_alias() {
         "removed members must not be advertised"
     );
 }
-

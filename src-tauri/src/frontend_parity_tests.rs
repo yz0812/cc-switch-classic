@@ -148,6 +148,21 @@ fn routing_cards() -> Vec<(&'static str, Value)> {
     ]
 }
 
+/// Saved `appOrder` values whose resolved order both sides must agree on.
+const APP_ORDER_SAMPLES: &[&[&str]] = &[
+    &[],
+    &["codex", "claude", "agy", "grokbuild"],
+    &["zcode", "gemini"],
+    // 重复的、不认识的、别名（claude_desktop 不是应用 ID）都忽略
+    &[
+        "agy",
+        "agy",
+        "future-app",
+        "claude_desktop",
+        "claude-desktop",
+    ],
+];
+
 #[test]
 fn backend_constants_match_shared_fixture() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -183,14 +198,24 @@ fn backend_constants_match_shared_fixture() {
         .into_iter()
         .map(|(name, card)| {
             let provider: crate::provider::Provider = serde_json::from_value(card.clone()).unwrap();
-            let by_app: Map<String, Value> = crate::tray::TRAY_APPS
-                .iter()
+            let by_app: Map<String, Value> = AppType::all()
                 .map(|app| {
-                    let needs = crate::tray::provider_needs_routing(app, &provider);
+                    let needs = crate::tray::provider_needs_routing(&app, &provider);
                     (app.as_str().to_string(), json!(needs))
                 })
                 .collect();
             json!({"name": name, "provider": card, "needsRouting": by_app})
+        })
+        .collect();
+    let app_order: Vec<Value> = APP_ORDER_SAMPLES
+        .iter()
+        .map(|saved| {
+            let saved: Vec<String> = saved.iter().map(|id| id.to_string()).collect();
+            let ordered: Vec<String> = AppType::ordered(Some(&saved))
+                .iter()
+                .map(|app| app.as_str().to_string())
+                .collect();
+            json!({"saved": saved, "ordered": ordered})
         })
         .collect();
     let constants = json!({
@@ -221,6 +246,7 @@ fn backend_constants_match_shared_fixture() {
         "profileScopeByApp": profile_scope,
         "userAgentValid": user_agent,
         "providerNeedsRouting": routing,
+        "appOrder": app_order,
     });
     let expected = serde_json::to_string_pretty(&constants).unwrap() + "\n";
     if std::env::var_os("CC_SWITCH_UPDATE_GOLDEN").is_some() {

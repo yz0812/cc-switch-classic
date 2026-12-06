@@ -55,9 +55,10 @@
   },
   "firstRunNotice": {
     "title": "歡迎使用 CC Switch",
-    "bodyDefault": "CC Switch 可以協助您在 Claude Code / Codex / Gemini CLI 的多個供應商之間一鍵切換。如果您之前已經設定過這些工具，CC Switch 會自動將現有設定儲存為名為 default 的供應商，確保您的設定不會遺失。",
-    "bodyOfficial": "清單中還預設了「官方 (Official)」供應商，隨時點擊即可切換回官方預設設定。切換前 CC Switch 會自動將目前設定備份回 default，可以放心來回切換。這就是 CC Switch 的運作方式。",
-    "confirm": "我了解了"
+    "bodyDefault": "CC Switch 可以協助您在 Claude Code、Codex、Gemini CLI 等 AI 程式設計工具的多個供應商之間一鍵切換，並統一管理 MCP、Skills、外掛與歷史工作階段。",
+    "bodyOfficial": "清單中還預設了「官方 (Official)」供應商，隨時可切換回官方設定。切換時 CC Switch 只改位址、Key、模型這幾項，你在設定檔裡的其他設定都會保留，可以放心來回切換。",
+    "confirm": "我了解了",
+    "bodyBackup": "如果您之前已經設定過這些工具，CC Switch 已自動將現有設定儲存為名為「default」的供應商，可以放心試用，原有設定不會遺失。"
   },
   "apiKeyInput": {
     "placeholder": "請輸入 API Key",
@@ -75,8 +76,8 @@
     "fullSettingsHint": "完整的 Claude Code settings.json 設定內容",
     "hideAttribution": "隱藏 AI 署名",
     "hideAttributionHelp": "Claude Code 產生的提交和 PR 不再帶 Co-Authored-By 署名和工作階段連結。全域設定，對所有供應商生效。",
-    "enableToolSearch": "啟用 Tool Search",
-    "enableToolSearchHelp": "MCP 工具多時按需載入工具定義，節省上下文。第三方位址預設關閉，上游支援 tool_reference 才能開。隨供應商切換。",
+    "enableToolSearch": "明確啟用 Tool Search",
+    "enableToolSearchHelp": "勾選後會為這張卡寫入 ENABLE_TOOL_SEARCH=\"true\"，讓 Claude Code 視需要載入 MCP 工具。取消勾選會移除該設定，恢復 Claude Code 的預設行為。若要明確關閉，請在下方 JSON 的 env 中將 ENABLE_TOOL_SEARCH 設為 \"false\"。",
     "disableAutoUpgrade": "停用自動升級",
     "disableAutoUpgradeHelp": "Claude Code 維持目前版本，不再自動更新，需要時手動執行 claude update。全域設定。",
     "disableArtifact": "停用 Artifact 工具",
@@ -231,7 +232,6 @@
         "modelHelp": "選擇內建模型的顯示名稱；第三方金鑰卡要使用服務端模型 ID 時，請開啟下方的「上游模型 ID」。",
         "keyFieldsHint": "模型、Key 和位址都只在「開啟終端機」時使用，不寫進 Antigravity 自己的設定。",
         "configJson": "模型設定（CC Switch 格式）",
-        "configJsonHint": "這裡僅支援模型設定，其他 Antigravity 選項請在 agy 中調整；MCP 在 MCP 面板中管理。",
         "configJsonInvalid": "config.json 必須是一個 JSON 物件",
         "account": "帳號",
         "accountFollow": "跟隨 agy 目前登入",
@@ -251,7 +251,24 @@
         "customModel": "上游模型 ID",
         "customModelHelp": "開啟後，模型以服務端模型 ID 送出（如 gemini-3.6-flash），並作為自訂模型加入 agy；關閉時按 agy 內建模型的顯示名稱處理。路由與聚合模式只收錄開啟此項的卡片。",
         "envFile": "啟動環境變數",
-        "envFileHint": "從卡片「開啟終端機」啟動 agy 時，CC Switch 只把 API Key 和請求位址傳給那一個 agy 行程，不寫進任何檔案。其他環境變數不會套用。"
+        "envFileHint": "從卡片「開啟終端機」啟動 agy 時，CC Switch 只把 API Key 和請求位址傳給那一個 agy 行程，不寫進任何檔案。其他環境變數不會套用。",
+        "configJsonHelp": "切到這張卡之後 ~/.gemini/config/config.json 的樣子。agy CLI 和 Antigravity 桌面版都讀這個檔案；MCP 在 MCP 面板中管理。",
+        "modelOptions": "更多選項",
+        "displayName": "顯示名稱",
+        "contextWindow": "上下文視窗",
+        "maxOutputTokens": "輸出上限",
+        "limitsHelp": "agy 只認得 Gemini、GPT、Claude 系列的上下文，其他模型（如 DeepSeek、Kimi、Qwen）必須填上下文視窗，否則一對話就報錯；只填上下文時輸出只有 4096 tokens。填輸出上限要同時填上下文視窗，上下文至少是輸出的 2 倍。從清單選模型時會依 models.dev 自動補上。",
+        "effortVariants": "思考等級",
+        "effortVariantsHelp": "選了哪些檔位，agy 的模型選單裡就能切換哪些思考強度。只在路由和聚合模式下生效，直連時暫不生效。從清單選模型時會自動填好。",
+        "imageInput": "支援圖片輸入",
+        "imageInputHelp": "agy 只讓模型 ID 裡含 gemini、claude、gpt 的模型讀圖片，其餘模型讀圖會報「目前模型不支援」。上游模型能看圖就打開它；從列表選模型時按 models.dev 自動打開。",
+        "imageInputGenaiOnly": "OpenAI 相容協定下 agy 不把圖片傳給上游，這個開關只在 Gemini 原生協定下生效。",
+        "limitInvalid": "上下文視窗和輸出上限要填正整數",
+        "outputNeedsContext": "填了輸出上限也要填上下文視窗，agy 只收到輸出上限會報錯",
+        "contextTooSmall": "上下文視窗至少要是輸出上限的 2 倍，否則 agy 每次對話都會報錯",
+        "contextRequired": "agy 不認識這個模型，要填上下文視窗，否則一對話就報錯",
+        "modelIssue": "模型 {{model}}：{{reason}}",
+        "caCertDirectOnly": "填了之後這張卡只能直連，不能當路由，也不能進聚合。"
       },
       "gemini": {
         "model": "模型",
@@ -837,8 +854,16 @@
         "dbCompat": "資料庫相容層",
         "warning": "將覆寫雲端已有的同步資料",
         "legacyNotice": "檢測到舊版雲端路徑資料。本次上傳將寫入新路徑 v2/db-v6，不會覆寫舊路徑。",
-        "confirm": "確認上傳"
-      }
+        "confirm": "確認上傳",
+        "plaintextDowngradeWarning": "遠端同步資料目前已加密，但本機未設定加密金鑰。繼續上傳將以明文覆寫遠端加密資料。",
+        "plaintextDowngradeCheckbox": "我已了解風險，確認以明文覆寫遠端已加密的資料"
+      },
+      "encryptionKey": "雲端資料加密金鑰",
+      "encryptionKeyHint": "上傳前加密雲端同步資料；留空則以明文儲存",
+      "encryptionKeyPlaceholder": "輸入加密金鑰（選填）",
+      "encryptionKeyMismatch": "目前裝置的雲端資料加密金鑰與遠端加密資料不相符，請輸入與其他裝置一致的加密金鑰。",
+      "encryptionMissingKey": "遠端同步資料已加密，請先輸入雲端資料加密金鑰。",
+      "encryptionUnsupported": "遠端同步資料使用了不支援或無效的加密格式，請升級 CC Switch 後重試。"
     },
     "syncType": {
       "label": "同步方式",
@@ -1309,7 +1334,8 @@
     "copilot": "Copilot CLI",
     "omp": "Oh My Pi",
     "kimi": "Kimi Code",
-    "dsh": "DeepSeek Harness"
+    "dsh": "DeepSeek Harness",
+    "qoder": "Qoder CLI"
   },
   "mcode": {
     "empty": {
@@ -1351,7 +1377,7 @@
       "accountDeletedChip": "帳號已刪除",
       "accountUnsetChip": "未選帳號",
       "emptyTitle": "還沒有 WorkBuddy 帳號",
-      "emptyBody": "開啟 WorkBuddy 登入後，帳號會自動收錄到這裡。",
+      "emptyBody": "點「登入另一個帳號」，在 WorkBuddy 裡登入後，帳號會自動收錄到這裡。",
       "addAnotherTitle": "要用另一個帳號？",
       "addAnotherBody": "先完全結束 WorkBuddy，點「登入另一個帳號」（只在本機讓 WorkBuddy 停在登入頁，不會在伺服器端登出目前帳號），在 WorkBuddy 裡登入後它會自動出現在列表裡。",
       "addAnotherRunning": "WorkBuddy 正在執行：先完全結束它（含選單列／系統匣），再點「登入另一個帳號」。",
@@ -1868,7 +1894,11 @@
     "manageBatchTooltip": "進入批次管理",
     "exitBatchModeTooltip": "退出批次管理",
     "collapseAllGroups": "全部收合",
-    "collapseSearchReason": "搜尋時群組會自動展開，清除搜尋後可收合"
+    "collapseSearchReason": "搜尋時群組會自動展開，清除搜尋後可收合",
+    "archiveStatus": "封存狀態",
+    "allArchiveStates": "全部狀態",
+    "unarchived": "未封存",
+    "noArchiveMatches": "沒有符合此封存狀態的工作階段"
   },
   "console": {
     "openLinkFailed": "開啟連結失敗：",
@@ -2506,7 +2536,7 @@
     },
     "crossApp": "跨應用",
     "groupHint": {
-      "login": "不用 API Key，用現有帳號登入。除 Claude 以外都要經過路由。",
+      "login": "使用現有帳號登入，無需填寫 API Key。",
       "vendor": "廠商自己的 API 和程式設計方案。同一家的國內站、海外站、方案合成一行，下一步再選版本。",
       "thirdparty": "聚合多家模型的平台，或轉售官方模型的中轉服務。",
       "cloud": "用雲端廠商帳號呼叫模型。",
@@ -2532,7 +2562,8 @@
       "chatgpt": "用 ChatGPT 帳號登入",
       "github": "用 GitHub 帳號登入",
       "xai": "用 xAI 帳號登入",
-      "google": "用 Google 帳號登入"
+      "google": "用 Google 帳號登入",
+      "qoder": "用 Qoder 帳號登入"
     },
     "versionCount": "{{domain}} · {{n}} 個版本",
     "matchedVersion": "符合：{{name}}",
@@ -2638,6 +2669,7 @@
       "kimi": "Kimi Code",
       "omp": "Oh My Pi",
       "dsh": "DeepSeek Harness",
+      "qoder": "Qoder CLI",
       "copilot": "Copilot CLI",
       "workbuddy": "WorkBuddy",
       "codebuddy": "CodeBuddy",
@@ -2873,7 +2905,8 @@
       "showMore": "顯示更多",
       "showLess": "收起",
       "less": "少",
-      "more": "多"
+      "more": "多",
+      "cellAriaSingle": "{{date}}：{{tokens}} Token，{{requests}} 次請求，{{cost}}"
     },
     "trend": {
       "title": "使用趨勢 · {{range}}",
@@ -4627,12 +4660,12 @@
     "geminiFlash": "Flash",
     "geminiFlashLite": "Flash Lite",
     "agyGemini": "Gemini",
-    "agyThirdParty": "Claude/GPT",
+    "agyThirdParty": "Claude",
     "agyGeminiFiveHour": "Gemini 5 小時",
     "agyGeminiWeekly": "Gemini 每週",
     "agyGeminiArgonWeekly": "Argon 每週",
-    "agyThirdPartyFiveHour": "Claude/GPT 5 小時",
-    "agyThirdPartyWeekly": "Claude/GPT 每週",
+    "agyThirdPartyFiveHour": "Claude 5 小時",
+    "agyThirdPartyWeekly": "Claude 每週",
     "weeklyLimit": "每週",
     "monthly": "每月",
     "kimiMonthlyTotal": "月總額度",
@@ -4728,7 +4761,9 @@
       "omp": "安裝時執行官方安裝腳本",
       "kimi": "安裝時執行官方安裝腳本",
       "dsh": "安裝時執行官方安裝腳本",
-      "codebuddy": "透過 npm 安裝"
+      "codebuddy": "透過 npm 安裝",
+      "qoder": "執行 Qoder 國際版官方安裝腳本",
+      "qodercn": "執行 Qoder 中國版官方安裝腳本"
     },
     "sourceAndPath": "來源與路徑"
   },
@@ -4814,7 +4849,8 @@
       "clientConfigChanged": "用戶端設定也已更新；重新啟動 {{app}} 以載入更新後的設定。",
       "restartHint": "重新啟動 {{app}} 後生效。",
       "failed": "切換失敗：{{detail}}",
-      "defaultRemembered": "切換到聚合模式後，預設供應商是 {{provider}}。"
+      "defaultRemembered": "切換到聚合模式後，預設供應商是 {{provider}}。",
+      "agyDesktopModelList": "Antigravity 桌面版要重新啟動才能看到新的模型清單。"
     },
     "dialog": {
       "routeTitle": "讓 {{app}} 使用路由模式？",
@@ -4851,7 +4887,11 @@
       "needsRouteTitle": "{{provider}} 需要路由",
       "needsRouteLead": "{{provider}}：{{reason}}。直連切換過去，{{app}} 會無法使用它。",
       "switchAnyway": "仍然直連切換",
-      "routeAndUse": "開始路由並使用它"
+      "routeAndUse": "開始路由並使用它",
+      "agyRouteNoteSwitch": "之後換同協定的供應商不再改寫設定檔，下一個請求就換家；Antigravity 桌面版要重新啟動才能看到新的模型清單。",
+      "agyStackNoteMembers": "另有 {{names}} 共 {{count}} 個模型，會以 ccs- 前綴出現在 Antigravity 的模型選擇器裡。",
+      "agyStackNoteOtherProtocol": "{{names}} 和預設的那家協定不同，模型暫不發布，留在名單裡。",
+      "agyLeaveStackNote": "以 ccs- 開頭的聚合模型會從 Antigravity 的模型選擇器裡消失；聚合名單不會刪，切回聚合模式就回來。正在用其中某個的話，要換回一般模型。"
     },
     "help": {
       "title": "連線模式的差別",
@@ -4894,7 +4934,8 @@
       "noModels": "沒有模型",
       "direct": "直連",
       "hermesManaged": "Hermes 託管",
-      "defaultModel": "預設模型 {{model}}"
+      "defaultModel": "預設模型 {{model}}",
+      "otherProtocol": "協定不同"
     },
     "reason": {
       "noRoute": "官方訂閱不經過路由，回到直連後可用。",
@@ -4905,7 +4946,13 @@
       "defaultCannotRemove": "預設那家不能移除，先把別家設為預設。",
       "inUseCannotDelete": "正在用的這家不能刪除，先切到別家。",
       "directDefaultCannotDelete": "退出路由後會回到這家，所以不能刪除。先在直連頁對別家點「回到直連並使用」，再刪除。",
-      "noFailover": "官方帳號不進故障轉移佇列：它用客戶端自己的登入，不能和別家輪換。"
+      "noFailover": "官方帳號不進故障轉移佇列：它用客戶端自己的登入，不能和別家輪換。",
+      "noRouteNoKey": "沒填 API Key 的卡只能直連。",
+      "noRouteCaCert": "用了自訂 CA 憑證的卡只能直連：路由連上游不帶你的憑證。",
+      "noFailoverProtocol": "和正在路由的那家協定不同，不能加入佇列：Antigravity 一個閘道只能用一種協定。",
+      "otherProtocolSkipped": "和正在路由的那家協定不同，故障轉移時會跳過它：Antigravity 一個閘道只能用一種協定。",
+      "noStackProtocol": "和預設的那家協定不同，不能加入聚合：Antigravity 一個閘道只能用一種協定。",
+      "stackProtocolUnpublished": "和預設的那家協定不同，它的模型暫不發布；把預設換回同協定的供應商後恢復。"
     },
     "section": {
       "queue": "佇列 · 依優先順序（{{count}}）",
@@ -4923,7 +4970,8 @@
       "addedHelp": "已加入的供應商會同時寫進 {{app}} 的設定，在 {{app}} 裡選模型即可。",
       "addedEmpty": "還沒有加入供應商。",
       "available": "可加入 · {{count}}",
-      "stackNoDefault": "還沒有預設供應商；切換到聚合模式時選一家。"
+      "stackNoDefault": "還沒有預設供應商；切換到聚合模式時選一家。",
+      "stackDefaultHelpAgy": "不帶前綴的模型都發給它；其他已新增的供應商以 ccs- 前綴出現在 Antigravity 的模型選擇器裡，只收和它同協定的。Antigravity 只在啟動時讀模型清單，增刪供應商後要重新啟動才看得到。"
     }
   },
   "routingSettings": {
@@ -5110,7 +5158,8 @@
       "claudeNote": "（頂層 mcpServers）",
       "codebuddyNote": "（依 .mcp.json → mcp.json → ~/.codebuddy.json 讀取最先存在的一個）",
       "dshNote": "（寫入所有已初始化的 profile：web、desktop、headless、acp）",
-      "ok": "知道了"
+      "ok": "知道了",
+      "qoderNote": "（settings.json 頂層 mcpServers；中國版為 ~/.qoder-cn/settings.json）"
     },
     "templateLabels": {
       "sequential-thinking": "循序思考"
@@ -5232,7 +5281,6 @@
     "viewAria": "Skills 檢視",
     "viewInstalled": "已安裝",
     "viewInstalledCount": "已安裝 {{count}}",
-    "viewDiscover": "探索",
     "searchPlaceholder": "搜尋已安裝技能的名稱、描述或儲存庫...",
     "lastChecked": "上次檢查：{{when}}",
     "justNow": "剛剛",
@@ -5498,7 +5546,7 @@
       "copilotHelp": "用於 Claude Code、Claude Desktop 的 GitHub Copilot 預設。沒指定帳號的供應商用「預設」帳號。",
       "chatgptHelp": "用於 Claude Code、Claude Desktop 的 ChatGPT 預設，以及 Codex 官方登入綁定。沒指定帳號的供應商用「預設」帳號。",
       "xaiHelp": "用於 Claude Code、Claude Desktop、Codex 的 xAI 預設，以及 Grok Build 官方登入綁定。沒指定帳號的供應商用「預設」帳號。",
-      "agyHelp": "Antigravity 桌面版與 CLI（agy）共用的官方登入。同時只能登入一個帳號，「切換」會寫入選中的帳號並清理桌面端狀態，重新開啟後即生效。「新增帳號」會開啟終端機執行 agy，在 agy 裡登入後這裡會自動收錄；沒裝 agy 但裝了桌面端時，會開啟桌面端讓你在裡面登入。額度僅在手動重新整理時用 agy 自己的 /usage 查詢，只查得到目前登入的帳號，其他帳號顯示切走前最後一次查到的。",
+      "agyHelp": "Antigravity 桌面版與 CLI（agy）共用的官方登入。同時只能登入一個帳號，「切換」會寫入選中的帳號並清理桌面端狀態，重新開啟後即生效。「新增帳號」會透過 agy 在應用程式內取得登入連結並由你在瀏覽器完成授權（舊版 agy 會開啟終端機；沒裝 agy 但裝了桌面端時，會開啟桌面端讓你在裡面登入）。額度僅在手動重新整理時用 agy 自己的 /usage 查詢，只查得到目前登入的帳號，其他帳號顯示切走前最後一次查到的。",
       "codebuddyHelp": "CodeBuddy 的官方登入（國內版、國際版都在這裡）。要切換帳號，請在帳號的「…」裡選「將 CodeBuddy 切換到這個帳號」，或在供應商列表裡新增綁定它的「CodeBuddy 官方登入」卡。「新增帳號」會開啟終端機執行 codebuddy，登入後這裡自動收錄；已登入時會先讓 CodeBuddy 暫時登出原來的帳號，放棄可恢復。權杖由 CodeBuddy 自己續期。",
       "workbuddyHelp": "WorkBuddy 桌面端的官方登入。CC Switch 不能替 WorkBuddy 登入，只能收錄它目前登入的帳號（整組登入檔案的快照）。要切換帳號，請在帳號的「…」裡選「將 WorkBuddy 切換到這個帳號」，或在供應商列表裡加入綁定它的「WorkBuddy 官方登入」卡（同一時間只有一張在「已加入」）。快照只在這台電腦上有效，不會隨雲端同步。",
       "claudeHelpTerminal": "Claude Code 的官方訂閱帳號（Pro / Max / Team）。設定裡覆寫了 Claude 設定目錄，切卡不會切換 Claude Code 的登入；在官方卡上選一個帳號，再從卡片「開啟終端機」使用。",
@@ -5572,7 +5620,17 @@
       "login": "使用 Google 登入",
       "current": "agy 使用中",
       "switchTo": "將 agy 切換到這個帳號",
-      "switchedWhileRunning": "已切換。偵測到 agy 正在執行：已開啟的 agy 仍使用原帳號，還可能把原帳號寫回去，請結束後重新開啟。"
+      "switchedWhileRunning": "已切換。偵測到 agy 正在執行：已開啟的 agy 仍使用原帳號，還可能把原帳號寫回去，請結束後重新開啟。",
+      "uncollected": "Antigravity 目前登著 {{login}}，還沒收錄到這裡。",
+      "importCurrent": "收錄目前帳號",
+      "imported": "已收錄 {{login}}。",
+      "acpBrowserNote": "已在瀏覽器開啟 Google 登入頁，完成授權後把頁面上的代碼或回呼網址貼到下方。",
+      "acpLinkNote": "登入連結已複製。在你要用的瀏覽器裡開啟，完成 Google 授權後把頁面上的代碼或回呼網址貼到下方。",
+      "pasteHint": "把 Google 授權後頁面上顯示的代碼，或瀏覽器網址列裡的完整回呼網址貼到這裡。",
+      "pasteLabel": "授權代碼或回呼網址",
+      "pasteSubmit": "送出",
+      "pasteSubmitted": "已送出，正在完成登入…",
+      "quotaNotFound": "未偵測到 agy 或登入狀態已變更，請重試。"
     },
     "codebuddy": {
       "mainland": "國內版",
@@ -5626,13 +5684,13 @@
       "runningBody": "切換帳號或登入另一個帳號前，請先完全結束 WorkBuddy（含選單列／系統匣），否則它會把目前的登入寫回去。",
       "unrecognizedTitle": "無法辨識 WorkBuddy 目前登入的帳號",
       "unrecognizedBody": "登入檔案的格式可能變了，暫時無法收錄。在供應商列表切換到別的帳號前會把它原樣暫存。",
-      "notImportedTitle": "WorkBuddy 目前登入的帳號尚未收錄",
+      "notImportedTitle": "WorkBuddy 目前登著 {{login}}，還沒收錄到這裡。",
       "alreadyTitle": "目前登入的帳號已在清單中（副本已更新）",
       "alreadyBody": "要新增另一個帳號：先完全結束 WorkBuddy，點「登入另一個帳號」（CC Switch 只在本機讓 WorkBuddy 停在登入頁，不會在伺服器端登出目前帳號），在 WorkBuddy 裡登入另一個帳號，再回來點「新增帳號」。",
       "signedOutTitle": "WorkBuddy 目前沒有登入",
       "signedOutBody": "在 WorkBuddy 裡登入後，回到這裡點「新增帳號」收錄。",
       "prepareNewLogin": "登入另一個帳號",
-      "preparedNewLogin": "已收錄目前帳號，WorkBuddy 開啟後會停在登入頁。登入另一個帳號後回到這裡點「新增帳號」。",
+      "preparedNewLogin": "已收錄目前帳號，WorkBuddy 開啟後會停在登入頁。登入另一個帳號後，它會自動出現在帳號列表裡。",
       "openApp": "開啟 WorkBuddy"
     },
     "claude": {
@@ -5656,7 +5714,7 @@
     },
     "autoQuota": {
       "title": "自動查詢額度",
-      "description": "關掉後，官方帳號的額度只在你點重新整理時查詢，開啟授權中心、卡片定時重新整理和懸停系統匣都不會自動去查。DeepSeek 帳號的餘額和登入狀態一起顯示，不受這個開關影響。"
+      "description": "關掉後，官方帳號的額度只在你點重新整理時查詢，開啟授權中心、卡片定時重新整理和懸停系統匣都不會自動去查。"
     },
     "groupMenu": "{{service}} 的更多操作",
     "removeAll": "刪除全部帳號",
@@ -5912,5 +5970,68 @@
     "manageGroup": "管理群組：{{name}}",
     "manageProvider": "管理 {{name}} 的群組",
     "sortSaveFailed": "群組已儲存，但排序儲存失敗。已重新載入，請重試排序。"
+  },
+  "qoder": {
+    "accountCount": "已儲存 {{count}} 個帳號",
+    "accountManagedByQoder": "請在授權中心管理或刪除此帳號。",
+    "addAccount": "新增帳號",
+    "apiKeyHint": "本地免认证服务可留空，也支持 ${ENV_NAME} 环境变量引用。",
+    "authType": "认证方式",
+    "chinaEdition": "國內版",
+    "collectAccount": "收錄到 CC Switch",
+    "contextWindow": "上下文長度",
+    "currentAccount": "目前登入",
+    "deleteAccount": "移除帳號 {{name}}",
+    "deleteAccountConfirm": "確定從 CC Switch 移除帳號「{{name}}」？只刪除 CC Switch 儲存的登入資訊，不會登出 Qoder，其他帳號和供應商設定保留。",
+    "deleteAccountTitle": "移除 Qoder 帳號",
+    "deleteCurrentAccountConfirm": "確定從 CC Switch 移除目前帳號「{{name}}」？只刪除 CC Switch 儲存的登入資訊，Qoder 仍保持此帳號登入，其他帳號和供應商設定保留。",
+    "deleteSessionHint": "請在 Qoder CLI 中刪除工作階段，以同時更新工作階段狀態和歷史。",
+    "edition": "Qoder 版本",
+    "editionHint": "目前管理{{edition}}帳號，可在「應用」頁切換版本。",
+    "globalEdition": "國際版",
+    "invalidProviderId": "以字母或数字开头，只能包含字母、数字、点、下划线和连字符，不能使用保留名称。",
+    "loggedInAs": "已登入：{{name}}",
+    "loginBrowserFailed": "無法開啟瀏覽器，請點擊下方按鈕重試。",
+    "loginDescription": "可在 CC Switch 中儲存多個 Qoder 官方帳號，各自保留登入憑證；選擇帳號即可切換 Qoder CLI 的登入。",
+    "loginInstallRequired": "請先在「應用」頁安裝此版本的 Qoder CLI，再重新整理登入狀態。",
+    "loginNotConfirmed": "尚未確認 Qoder 登入狀態，請重試。",
+    "loginOpenBrowser": "開啟登入頁面",
+    "loginWaiting": "等待瀏覽器授權…",
+    "loginWithBrowser": "登入 Qoder",
+    "manageAccounts": "管理帳號",
+    "maxOutputTokens": "最大輸出 Token",
+    "officialAccount": "Qoder 官方帳號",
+    "officialAccountCn": "Qoder 國內版官方帳號",
+    "providerDefaultModel": "供应商默认模型",
+    "refreshAccounts": "重新整理 Qoder 帳號",
+    "signedIn": "已登入",
+    "signedOut": "尚未登入",
+    "signInAgain": "重新登入",
+    "statusFailed": "無法讀取登入狀態",
+    "thinking": "思考模式",
+    "thinkingAdaptive": "自適應思考",
+    "thinkingEnabled": "預算思考",
+    "thinkingOff": "關閉",
+    "tools": "工具呼叫",
+    "uncollectedLogin": "Qoder 目前登入的 {{name}} 尚未收錄到 CC Switch",
+    "uncollectedLoginHint": "CC Switch 不會自動收錄 Qoder 的登入。收錄後即可在這裡切換帳號。",
+    "useAccount": "使用此帳號",
+    "vision": "圖片輸入",
+    "configJsonSchema": "設定必須是一個 JSON 物件",
+    "modelSelectionHint": "這些模型會出現在 Qoder 的 /model 清單中。在「更多」選單的「設為預設」裡選擇 Qoder 預設使用哪一個。",
+    "officialCardManaged": "這張卡對應授權中心裡的一個 Qoder 帳號，登入和移除帳號都在授權中心。",
+    "providerDefaultModelHint": "在「更多」裡把這家設為預設、又沒選具體模型時使用它。",
+    "empty": {
+      "title": "還沒有 Qoder 供應商",
+      "description": "新增的模型供應商會寫入目前版本 Qoder 的 settings.json；官方帳號在授權中心登入後會出現在這裡。"
+    },
+    "official": {
+      "accountMissing": "這個帳號已不在授權中心",
+      "added": "已新增 {{name}}，Qoder 已切換到這個帳號",
+      "adding": "正在新增…",
+      "collectFirst": "Qoder 目前登入的 {{name}} 尚未收錄，切換會覆蓋它的登入。請先在授權中心收錄。",
+      "removeHint": "Qoder 同時只能登入一個帳號，新增另一張官方卡即可切換",
+      "statusLoading": "正在讀取帳號…"
+    }
   }
 }

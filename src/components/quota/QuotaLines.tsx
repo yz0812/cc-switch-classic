@@ -92,7 +92,9 @@ export function ResetSlot({
       <span className="sr-only">
         {t("subscription.resetsIn", { time: countdown })}
       </span>
-      <span aria-hidden>{countdown}</span>
+      <span aria-hidden className="font-mono">
+        {countdown}
+      </span>
     </span>
   );
 }

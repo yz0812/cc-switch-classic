@@ -66,6 +66,7 @@ vi.mock("@/components/providers/ProviderList", () => ({
     onDuplicate,
     onConfigureUsage,
     onOpenWebsite,
+    onOpenTerminal,
     onCreate,
     onDelete,
     onRemoveFromConfig,
@@ -86,6 +87,11 @@ vi.mock("@/components/providers/ProviderList", () => ({
       <button onClick={() => onOpenWebsite("https://example.com")}>
         open-website
       </button>
+      {onOpenTerminal && providers.key && (
+        <button onClick={() => onOpenTerminal(providers.key)}>
+          open-terminal
+        </button>
+      )}
       <button onClick={() => onDelete(Object.values(providers)[0])}>
         delete
       </button>
@@ -254,6 +260,10 @@ const renderApp = (AppComponent: ComponentType) => {
 describe("App integration with MSW", () => {
   beforeEach(() => {
     resetProviderState();
+    setSettings({
+      firstRunNoticeConfirmed: true,
+      newLayoutNoticeConfirmed: true,
+    });
     toastSuccessMock.mockReset();
     toastErrorMock.mockReset();
     skillsPanelMocks.initialViews = [];
@@ -334,7 +344,7 @@ describe("App integration with MSW", () => {
     expect(toastSuccessMock).toHaveBeenCalled();
   }, 10_000);
 
-  it("selects the next Antigravity terminal mode above the scrolling provider list", async () => {
+  it("passes the viewed Antigravity mode to an isolated terminal without switching the global mode", async () => {
     localStorage.setItem("cc-switch-last-app", "agy");
     setSettings({
       firstRunNoticeConfirmed: true,
@@ -367,18 +377,54 @@ describe("App integration with MSW", () => {
     });
     fireEvent.click(stack);
     expect(stack).toHaveAttribute("aria-pressed", "true");
-    expect(within(stack).getByRole("img")).toHaveAccessibleName(
-      "provider.agyLaunchMode",
-    );
-    expect(list).toHaveTextContent("API card");
-    expect(list).not.toHaveTextContent("Account card");
-    // 后端把 Google 官方推广卡当登录卡，网关模式下不能列出
-    expect(list).not.toHaveTextContent("Google promo card");
-    fireEvent.click(
-      within(modes).getByRole("button", { name: "mode.names.direct" }),
-    );
-    expect(list).toHaveTextContent("Account card");
+    expect(within(stack).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(modes).getByRole("img")).toHaveAccessibleName("mode.active");
+    fireEvent.click(screen.getByRole("button", { name: "open-terminal" }));
+    const terminal = await screen.findByRole("dialog", {
+      name: "provider.openTerminalDialog.title",
+    });
+    expect(
+      within(terminal).getByText("provider.agyLaunchHint.stack"),
+    ).toBeVisible();
+    expect(
+      within(terminal).queryByText("provider.agyLaunchHint.route"),
+    ).not.toBeInTheDocument();
+    expect(within(terminal).getByText("mode.names.stack")).toBeVisible();
   });
+  // 官方 4.0.48 的同名用例走 v7 侧栏 + 通用页头（`#content-area header`）；经典版保留
+  // 第三版页头，Qoder 复用页头右上角的新增按钮，所以按经典版结构改写选择器。
+  it("opens the shared add-provider dialog from Qoder's classic header", async () => {
+    setProviders("qoder", {
+      "qoder-1": {
+        id: "qoder-1",
+        name: "Qoder Default",
+        settingsConfig: {},
+        category: "custom",
+        sortIndex: 0,
+        createdAt: Date.now(),
+      },
+    });
+    renderApp(App);
+    await waitFor(() =>
+      expect(screen.getByTestId("provider-list")).toBeInTheDocument(),
+    );
+    fireEvent.click(appButton("Qoder CLI"));
+    // Qoder 用经典版页头的新增按钮、通用新增对话框和供应商列表（后两者这里是替身）
+    await waitFor(() =>
+      expect(screen.getByTestId("provider-list").textContent).toContain(
+        "qoder-1",
+      ),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /^(添加新供应商|provider\.addNewProvider|Add New Provider)$/,
+        hidden: true,
+      }),
+    );
+    expect(
+      await screen.findByTestId("add-provider-dialog"),
+    ).toBeInTheDocument();
+  }, 15_000);
 
   it("refreshes the route pointer when the proxy fails over to another provider", async () => {
     let routeProviderId = "claude-1";
@@ -439,6 +485,109 @@ describe("App integration with MSW", () => {
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: ["subscription", "quota", "grokbuild"],
       });
+    });
+  });
+
+  // 托盘切到 Antigravity 供应商时只等快速的登录状态，不能被 7–30s 的额度查询卡住后续事件处理
+  it("refreshes Antigravity auth status and fires quota invalidations without blocking on provider-switched", async () => {
+    server.use(
+      http.post("http://tauri.local/auth_get_status", async ({ request }) => {
+        const body = (await request.json()) as { authProvider?: string };
+        if (body.authProvider === "agy_oauth") {
+          return HttpResponse.json({
+            provider: "agy_oauth",
+            authenticated: true,
+            default_account_id: "b",
+            accounts: [],
+          });
+        }
+        return HttpResponse.json({
+          provider: body.authProvider ?? "",
+          authenticated: false,
+          default_account_id: null,
+          accounts: [],
+        });
+      }),
+    );
+
+    const { default: App } = await import("@/App");
+    const { client } = renderApp(App);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("provider-list").textContent).toContain(
+        "claude-1",
+      ),
+    );
+
+    client.setQueryData(["managed-auth-status", "agy_oauth"], {
+      provider: "agy_oauth",
+      authenticated: true,
+      default_account_id: "a",
+      accounts: [],
+    });
+
+    const originalInvalidate = client.invalidateQueries.bind(client);
+    const invalidateSpy = vi
+      .spyOn(client, "invalidateQueries")
+      .mockImplementation((filters, options) => {
+        const key = filters?.queryKey;
+        if (
+          Array.isArray(key) &&
+          (key[0] === "subscription" || key[0] === "agy_oauth")
+        ) {
+          return new Promise<void>(() => {});
+        }
+        return originalInvalidate(filters, options);
+      });
+
+    emitTauriEvent("provider-switched", {
+      appType: "agy",
+      providerId: "agy-2",
+    });
+
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: ["managed-auth-status", "agy_oauth"],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: ["subscription", "quota", "agy"],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: ["agy_oauth", "last_quota"],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: ["agy_oauth", "quota"],
+      });
+      // 必须已越过 await invalidateAgyLoginCaches 继续跑到后面的 codex_oauth 失效，证明未被挂起的额度查询阻塞
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ predicate: expect.any(Function) }),
+      );
+    });
+  });
+
+  it("invalidates OpenCode membership and both OMO selections after a tray add", async () => {
+    const { default: App } = await import("@/App");
+    const { client } = renderApp(App);
+    await waitFor(() =>
+      expect(screen.getByTestId("provider-list").textContent).toContain(
+        "claude-1",
+      ),
+    );
+    const keys = [
+      ["opencodeLiveProviderIds"],
+      ["opencodeDefaultModel"],
+      ["omo", "current-provider-id"],
+      ["omo-slim", "current-provider-id"],
+    ];
+    for (const key of keys) client.setQueryData(key, "old-value");
+    emitTauriEvent("provider-switched", {
+      appType: "opencode",
+      providerId: "new-provider",
+    });
+    await waitFor(() => {
+      for (const key of keys) {
+        expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+      }
     });
   });
 

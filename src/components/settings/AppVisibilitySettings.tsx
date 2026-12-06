@@ -29,6 +29,7 @@ const APP_META: Record<AppId, { icon: string; nameKey: string }> = {
   pi: { icon: "pi", nameKey: "apps.pi" },
   mcode: { icon: "minimax", nameKey: "apps.mcode" },
   kimi: { icon: "kimi", nameKey: "apps.kimi" },
+  qoder: { icon: "qoder", nameKey: "apps.qoder" },
   agy: { icon: "antigravity", nameKey: "apps.agy" },
   omp: { icon: "omp", nameKey: "apps.omp" },
   dsh: { icon: "deepseek", nameKey: "apps.dsh" },

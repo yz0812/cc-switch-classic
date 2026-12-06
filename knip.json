@@ -2,5 +2,24 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
   "ignore": ["src/components/ui/**"],
-  "ignoreDependencies": ["@vitest/coverage-v8"]
+  "entry": [
+    "scripts/{generate-download-manifest,measure-renderer,rewrite-updater-manifest}.mjs"
+  ],
+  "ignoreBinaries": ["pwsh"],
+  "ignoreDependencies": [
+    "@vitest/coverage-v8",
+    "@radix-ui/react-scroll-area",
+    "@tauri-apps/plugin-updater"
+  ],
+  "ignoreIssues": {
+    "src/components/common/ListItemRow.tsx": ["files"],
+    "src/hooks/useDebouncedValue.ts": ["files"],
+    "src/utils/tomlUtils.ts": ["files"],
+    "src/config/appConfig.tsx": ["exports"],
+    "src/hooks/useSettings.ts": ["exports"],
+    "src/lib/query/prompts.ts": ["exports"],
+    "src/lib/repo.ts": ["exports"],
+    "src/lib/updater.ts": ["exports"],
+    "src/types.ts": ["types"]
+  }
 }

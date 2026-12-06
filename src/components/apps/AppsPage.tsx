@@ -36,10 +36,13 @@ import {
 } from "lucide-react";
 import { settingsApi, type AppId } from "@/lib/api";
 import { providersApi } from "@/lib/api/providers";
+import { CLAUDE_DESKTOP_STATUS_QUERY_KEY } from "@/lib/query/queries";
 import type { ToolInstallationOverview } from "@/lib/api/settings";
 import type { VisibleApps } from "@/types";
 import { DEFAULT_VISIBLE_APPS, orderAppIds } from "@/config/appConfig";
 import { useSettings } from "@/hooks/useSettings";
+import { qoderEdition, qoderToolId, type QoderEdition } from "@/config/qoder";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { isUpdateAvailable } from "@/lib/version";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -76,8 +79,8 @@ import { ToolUninstallConfirmDialog } from "./ToolUninstallConfirmDialog";
 import { ManualUninstallDialog } from "./ManualUninstallDialog";
 import {
   ENV_BADGE_CONFIG,
+  installCommandsFor,
   isDesktopManagedTool,
-  ONE_CLICK_INSTALL_COMMANDS,
   TOOL_APP_IDS,
   TOOL_NAMES,
   toolDisplayName,
@@ -116,7 +119,11 @@ const ROW_BY_APP = Object.fromEntries([
   ...TOOL_NAMES.map((tool) => [TOOL_APP_IDS[tool], { kind: "tool", tool }]),
 ]) as Record<AppId, Row>;
 
-type RowSection = { key: string; title: string; rows: Row[] };
+type RowSection = {
+  key: "all" | "installed" | "notInstalled";
+  title: string;
+  rows: Row[];
+};
 
 /** 本机有这个命令行应用：探到了版本、装了但跑不起来，或探测报告里有安装位置（和「卸载」出现的条件一致）。 */
 function isToolPresent(
@@ -170,10 +177,52 @@ interface AppsPageProps {
 
 export function AppsPage({ embedded = false }: AppsPageProps = {}) {
   const { t, i18n } = useTranslation();
-  const tools = useToolManagement();
-  const { settings, updateSettings, autoSaveSettings } = useSettings();
+  const { settings, updateSettings, autoSaveSettings } = useSettings({
+    loadDirectories: false,
+    loadMetadata: false,
+  });
+  // Qoder CLI 的国际版 / 国内版是同一个应用，这里只显示设置里选的那个版本
+  const edition = qoderEdition(settings, i18n.language);
+  const qoderTool = qoderToolId(edition);
+  const tools = useToolManagement(qoderTool);
+  const [savingEdition, setSavingEdition] = useState(false);
+  const changeQoderEdition = async (next: QoderEdition) => {
+    if (!settings || savingEdition || next === edition) return;
+    const previous = settings.qoderEdition;
+    setSavingEdition(true);
+    updateSettings({ qoderEdition: next });
+    try {
+      await autoSaveSettings({ qoderEdition: next });
+    } catch {
+      updateSettings({ qoderEdition: previous });
+    } finally {
+      setSavingEdition(false);
+    }
+  };
+  const qoderEditionSubRow = (
+    <div className="ms-9 mt-2">
+      <SegmentedControl
+        size="sm"
+        aria-label={t("qoder.edition")}
+        className="w-[260px] max-w-full [&>button]:flex-1"
+        value={edition}
+        onValueChange={(next) => void changeQoderEdition(next)}
+        items={(["global", "cn"] as const).map((value) => ({
+          value,
+          label: t(
+            value === "cn" ? "qoder.chinaEdition" : "qoder.globalEdition",
+          ),
+          disabled:
+            !settings ||
+            savingEdition ||
+            tools.busyTools.has("qoder") ||
+            tools.busyTools.has("qodercn"),
+        }))}
+      />
+    </div>
+  );
   const { data: desktopStatus, isPending: isDesktopStatusPending } = useQuery({
-    queryKey: ["claude-desktop-status"],
+    queryKey: CLAUDE_DESKTOP_STATUS_QUERY_KEY,
     queryFn: () => providersApi.getClaudeDesktopStatus(),
     staleTime: 30_000,
   });
@@ -237,7 +286,10 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
   };
   // 两组共用一份顺序（拖动后写进设置，侧栏也按它排），每组只是按装没装过滤
   const appOrder = orderAppIds(settings?.appOrder);
-  const orderedRows = appOrder.map((app) => ROW_BY_APP[app]);
+  const orderedRows = appOrder.map(
+    (app): Row =>
+      app === "qoder" ? { kind: "tool", tool: qoderTool } : ROW_BY_APP[app],
+  );
   const rowStates = orderedRows.map((row) => ({
     row,
     installed: rowInstalled(row),
@@ -508,7 +560,7 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
     </div>
   );
 
-  const renderRow = (row: Row) =>
+  const renderRow = (row: Row, section: RowSection["key"]) =>
     row.kind === "desktop" ? (
       <DesktopCard
         status={desktopStatus}
@@ -543,7 +595,14 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
           }))
         }
         visibility={visibilitySwitch(TOOL_APP_IDS[row.tool])}
-        subRow={row.tool === "agy" ? agyDesktopSubRow : undefined}
+        subRow={
+          row.tool === qoderTool
+            ? qoderEditionSubRow
+            : row.tool === "agy" &&
+                (section !== "installed" || agyDesktopStatus?.installed)
+              ? agyDesktopSubRow
+              : undefined
+        }
       />
     );
 
@@ -614,7 +673,7 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
                             name: APP_DISPLAY_NAME[rowKey(row)],
                           })}
                         >
-                          {renderRow(row)}
+                          {renderRow(row, section.key)}
                         </SortableAppCard>
                       ))}
                     </div>
@@ -624,7 +683,7 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
                 <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {section.rows.map((row) => (
                     <div key={rowKey(row)} className="h-full min-w-0">
-                      {renderRow(row)}
+                      {renderRow(row, section.key)}
                     </div>
                   ))}
                 </div>
@@ -644,7 +703,7 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
               {t("settings.oneClickInstallHint")}
             </p>
             <pre className="max-h-[50vh] overflow-auto rounded-control border border-border bg-subtle px-3 py-2.5 font-mono text-caption">
-              {ONE_CLICK_INSTALL_COMMANDS}
+              {installCommandsFor(qoderTool)}
             </pre>
           </div>
           <DialogFooter>
@@ -671,6 +730,7 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
         open={showUninstallCommands}
         onOpenChange={setShowUninstallCommands}
         toolVersionByName={tools.toolVersionByName}
+        qoderTool={qoderTool}
       />
 
       {pendingUninstall && (

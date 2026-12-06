@@ -206,9 +206,10 @@ export function SkillsPage({
   );
   const [skillsShQuery, setSkillsShQuery] = useState("");
   const [skillsShOffset, setSkillsShOffset] = useState(0);
-  const [accumulated, setAccumulated] = useState<SkillsShDiscoverableSkill[]>(
-    [],
-  );
+  // 按 offset 存每一页（UIEXT-20）：同一页后台重拉时原地替换，不重复追加
+  const [skillsShPages, setSkillsShPages] = useState<
+    Map<number, SkillsShDiscoverableSkill[]>
+  >(() => new Map());
   const [installing, setInstalling] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState<Record<string, string>>({});
 
@@ -233,20 +234,46 @@ export function SkillsPage({
     isFetching: fetchingSkillsSh,
     isPlaceholderData: placeholderSkillsSh,
     isError: skillsShError,
+    dataUpdatedAt: skillsShUpdatedAt,
     refetch: refetchSkillsSh,
   } = useSearchSkillsSh(skillsShQuery, SKILLSSH_PAGE_SIZE, skillsShOffset);
   const installMutation = useInstallSkill();
   const { setRepoEnabled } = useSkillRepoActions();
 
+  // 带上 skillsShUpdatedAt 确保返回相同数据时也同步更新。
   useEffect(() => {
     if (skillsShResult && !placeholderSkillsSh) {
-      setAccumulated((prev) =>
-        skillsShOffset === 0
-          ? skillsShResult.skills
-          : [...prev, ...skillsShResult.skills],
-      );
+      setSkillsShPages((prev) => {
+        const next = skillsShOffset === 0 ? new Map() : new Map(prev);
+        next.set(skillsShOffset, skillsShResult.skills);
+        return next;
+      });
     }
-  }, [skillsShResult, skillsShOffset, placeholderSkillsSh]);
+  }, [skillsShResult, skillsShOffset, placeholderSkillsSh, skillsShUpdatedAt]);
+
+  const accumulated = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: SkillsShDiscoverableSkill[] = [];
+    const offsets = [...skillsShPages.keys()].sort((a, b) => a - b);
+    for (const offset of offsets) {
+      for (const item of skillsShPages.get(offset) ?? []) {
+        if (seen.has(item.key)) continue;
+        seen.add(item.key);
+        merged.push(item);
+      }
+    }
+    return merged;
+  }, [skillsShPages]);
+
+  // 翻过页后回到第一页：query key 变回第 0 页，但要显式重拉（不吃 5 分钟缓存）
+  const refetchPageZeroRef = useRef(false);
+
+  useEffect(() => {
+    if (skillsShOffset === 0 && refetchPageZeroRef.current) {
+      refetchPageZeroRef.current = false;
+      void refetchSkillsSh();
+    }
+  }, [skillsShOffset, refetchSkillsSh]);
 
   // 没配置任何仓库时直接看 skills.sh；仓库读出来是空的仍留在仓库，方便重试
   const effectiveSource: SkillsPageSource =
@@ -261,16 +288,17 @@ export function SkillsPage({
     if (trimmed.length < 2) return;
     if (trimmed === skillsShQuery && skillsShOffset === 0) return;
     setSkillsShOffset(0);
-    setAccumulated([]);
+    setSkillsShPages(new Map());
     setSkillsShQuery(trimmed);
   };
 
   // 第一页失败时 query key 没变，光把 offset 设回 0 什么都不会发生，要显式重新请求
   const retrySkillsSh = () => {
-    setAccumulated([]);
+    setSkillsShPages(new Map());
     if (skillsShOffset === 0) {
       void refetchSkillsSh();
     } else {
+      refetchPageZeroRef.current = true;
       setSkillsShOffset(0);
     }
   };

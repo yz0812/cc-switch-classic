@@ -112,7 +112,10 @@ export function SettingsPage({
     autoSaveSettings,
     requiresRestart,
     acknowledgeRestart,
-  } = useSettings();
+  } = useSettings({
+    loadDirectories: section === "appConfig" || section === "data",
+    loadMetadata: section === "about",
+  });
   const { data: savedSettings } = useSettingsQuery();
   // 额度阈值草稿提升到这里：设置页按分区挂载/卸载正文，草稿留在分区组件里会在
   // 切分区时丢掉；同时要把「有未保存的阈值」报给外壳，离开设置页前执行确认。

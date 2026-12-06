@@ -89,6 +89,17 @@ const expectedChatPresets = new Map<
       contextWindows: { "moonshotai/kimi-k2.6": 262144 },
     },
   ],
+  [
+    "Gemini",
+    {
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/v1/",
+      contextWindows: {
+        "gemini-4-carbon": 1048576,
+        "gemini-4-hydrogen": 1048576,
+        "gemini-4-neon": 1048576,
+      },
+    },
+  ],
 ]);
 
 describe("Codex Chat provider presets", () => {
@@ -232,8 +243,8 @@ describe("Codex Chat provider presets", () => {
         {
           baseUrl: "https://api.minimax.cn/v1",
           contextWindows: {
-            "MiniMax-M3": 1000000,
             "MiniMax-M3.1-Flash": 1000000,
+            "MiniMax-M4": 1000000,
           },
         },
       ],
@@ -241,8 +252,8 @@ describe("Codex Chat provider presets", () => {
         "MiniMax en",
         {
           contextWindows: {
-            "MiniMax-M3": 1000000,
             "MiniMax-M3.1-Flash": 1000000,
+            "MiniMax-M4": 1000000,
           },
         },
       ],

@@ -92,6 +92,11 @@ const TITLE_THEMES: Record<AppType | "all", TitleTheme> = {
     accent: "text-indigo-600 dark:text-indigo-400",
     iconBg: "bg-indigo-500/10",
   },
+  // 与应用页 / 切换器同一色相（官方 appConfig 的 qoder 用 green）
+  qoder: {
+    accent: "text-green-600 dark:text-green-400",
+    iconBg: "bg-green-500/10",
+  },
   omp: {
     accent: "text-lime-600 dark:text-lime-400",
     iconBg: "bg-lime-500/10",

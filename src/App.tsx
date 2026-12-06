@@ -18,7 +18,11 @@ import type { Provider, VisibleApps } from "@/types";
 import { type AppTypeFilter } from "@/types/usage";
 import type { EnvConflict } from "@/types/env";
 import type { SubscriptionQuota } from "@/types/subscription";
-import { invalidateGrokCliLoginCaches } from "@/lib/query/subscription";
+import {
+  invalidateAgyLoginCaches,
+  invalidateClaudeOfficialLoginCaches,
+  invalidateGrokCliLoginCaches,
+} from "@/lib/query/subscription";
 import { providersQueryOptions, useProvidersQuery } from "@/lib/query/queries";
 import { useSettingsQuery } from "@/lib/query/settings";
 import { proxyKeys } from "@/lib/query/proxy";
@@ -26,7 +30,11 @@ import { piApi } from "@/lib/api/pi";
 import { providersApi } from "@/lib/api/providers";
 import { settingsApi } from "@/lib/api/settings";
 import type { AppId, ProviderSwitchEvent } from "@/lib/api";
-import { checkAllEnvConflicts, checkEnvConflicts } from "@/lib/api/env";
+import {
+  ENV_CHECK_APPS,
+  checkAllEnvConflicts,
+  checkEnvConflicts,
+} from "@/lib/api/env";
 import { useProviderActions } from "@/hooks/useProviderActions";
 import { useCopilotVscodeSyncNotifications } from "@/hooks/useCopilotVscodeSyncStatus";
 import { openclawKeys, useOpenClawHealth } from "@/hooks/useOpenClaw";
@@ -101,7 +109,6 @@ import { discardUnsavedChanges, hasUnsavedChanges } from "@/lib/unsavedChanges";
 import { checkToolUpdatesInBackground } from "@/components/apps/useToolManagement";
 import { EnvWarningBanner } from "@/components/env/EnvWarningBanner";
 import { SwitchModePanel } from "@/components/providers/mode/SwitchModePanel";
-import { ModeTabs } from "@/components/providers/mode/ModeTabs";
 import { proxyApi } from "@/lib/api/proxy";
 import type { AppMode, StartupAttachFailure } from "@/types/proxy";
 import { DeepLinkImportDialog } from "@/components/DeepLinkImportDialog";
@@ -335,11 +342,15 @@ function App() {
   // 新增页和编辑页共用的表单很大，启动后空闲时先拉好（编辑页在 EditProviderHost 里预取）
   useEffect(() => preloadOnIdle(loadAddProviderDialog), []);
   const [usageProvider, setUsageProvider] = useState<Provider | null>(null);
+  const [usageModalSession, setUsageModalSession] = useState(0);
+  const openUsageScriptModal = useCallback((provider: Provider) => {
+    setUsageModalSession((n) => n + 1);
+    setUsageProvider(provider);
+  }, []);
   const [confirmAction, setConfirmAction] = useState<{
     provider: Provider;
     action: "remove" | "delete";
   } | null>(null);
-  const [agyMode, setAgyMode] = useState<AppMode>("direct");
   const [terminalProvider, setTerminalProvider] = useState<Provider | null>(
     null,
   );
@@ -371,6 +382,13 @@ function App() {
   // 换了应用、新面板还没报上来时为 undefined：表单按应用实际生效的模式
   const currentModeView =
     providerModeView?.app === activeApp ? providerModeView.view : undefined;
+  const agyTerminalMode =
+    activeApp === "agy" &&
+    terminalProvider &&
+    terminalIsIsolated(terminalProvider, "agy") &&
+    (currentModeView === "route" || currentModeView === "stack")
+      ? currentModeView
+      : undefined;
   const openAddProvider = (modeView: AppMode | undefined) => {
     setFormModeView(modeView);
     setIsAddOpen(true);
@@ -438,7 +456,7 @@ function App() {
   // Copilot CLI 的自带模型卡同理：「添加」只写进 providers.json，默认模型在 copilot 里用 /model 选
   const handleAddNativeProvider = async (
     provider: Provider,
-    app: "kimi" | "copilot",
+    app: "kimi" | "copilot" | "qoder",
   ) => {
     try {
       await providersApi.addToLiveConfig(provider.id, app);
@@ -506,13 +524,17 @@ function App() {
             await queryClient.invalidateQueries({
               queryKey: ["providers", event.appType],
             });
-            if (event.appType === "pi") {
-              await invalidatePiProviderCaches(queryClient);
+            if (appHas(event.appType, "additive")) {
+              await refreshAdditiveLiveStateFor(queryClient, event.appType);
             }
             if (event.appType === "claude") {
               // 托盘切卡、应用项目同样可能把默认登录收成新账号
-              await queryClient.invalidateQueries({
-                queryKey: ["managed-auth-status", "claude_official"],
+              await invalidateClaudeOfficialLoginCaches(queryClient);
+            }
+            if (event.appType === "agy") {
+              // 托盘切卡同样可能切换 Antigravity 网关或绑定账号；只等快速的登录状态，额度后台异步刷新
+              await invalidateAgyLoginCaches(queryClient, {
+                awaitQuota: false,
               });
             }
             if (event.appType === "grokbuild") {
@@ -862,19 +884,14 @@ function App() {
     checkSkillsMigration();
   }, [t, queryClient]);
 
+  const prevActiveAppRef = useRef<AppId>(activeApp);
   useEffect(() => {
+    if (prevActiveAppRef.current === activeApp) return;
+    prevActiveAppRef.current = activeApp;
+
     const checkEnvOnSwitch = async () => {
       try {
-        if (
-          activeApp === "mcode" ||
-          activeApp === "dsh" ||
-          activeApp === "kimi" ||
-          activeApp === "agy" ||
-          activeApp === "copilot" ||
-          activeApp === "workbuddy" ||
-          activeApp === "codebuddy"
-        )
-          return;
+        if (!(ENV_CHECK_APPS as readonly string[]).includes(activeApp)) return;
         const conflicts = await checkEnvConflicts(activeApp);
 
         if (conflicts.length > 0) {
@@ -1519,7 +1536,7 @@ function App() {
     onDelete: (provider: Provider) =>
       setConfirmAction({ provider, action: "delete" }),
     onDuplicate: handleDuplicateProvider,
-    onConfigureUsage: setUsageProvider,
+    onConfigureUsage: openUsageScriptModal,
     onOpenWebsite: handleOpenWebsite,
     onOpenTerminal:
       activeApp === "claude" ||
@@ -1564,69 +1581,46 @@ function App() {
     }
 
     return (
-      <>
-        {activeApp === "agy" && (settingsData?.showModeSwitcher ?? true) && (
-          <ModeTabs
-            modes={["direct", "route", "stack"]}
-            active={agyMode}
-            activeLabel={t("provider.agyLaunchMode")}
-            view={agyMode}
-            onView={setAgyMode}
-            describeMode={(mode) =>
-              mode === "direct"
-                ? t("mode.help.direct")
-                : `${t(`mode.names.${mode}`)} · ${t(`provider.agyLaunchHint.${mode}`)}`
-            }
-          />
-        )}
-        <div
-          ref={providerScrollContainerRef}
-          id="main-content"
-          className={`min-h-0 flex-1 overflow-y-auto scroll-stable overflow-x-hidden px-6 pb-12 ${activeApp === "agy" ? "pt-3" : "pt-4"}`}
-        >
-          <ProviderList
-            {...listCallbacks}
-            providers={
-              activeApp === "agy" && agyMode !== "direct"
-                ? Object.fromEntries(
-                    Object.entries(providers).filter(([, p]) =>
-                      terminalIsIsolated(p, "agy"),
-                    ),
-                  )
-                : providers
-            }
-            currentProviderId={currentProviderId}
-            appId={activeApp}
-            isLoading={isLoading}
-            onSwitch={(provider) =>
-              void (appHas(activeApp, "piFamily")
-                ? handleEnablePiProvider(provider, activeApp)
-                : activeApp === "kimi" || activeApp === "copilot"
-                  ? handleAddNativeProvider(provider, activeApp)
-                  : switchProvider(provider))
-            }
-            onRemoveFromConfig={
-              appHas(activeApp, "additive")
-                ? (provider) => setConfirmAction({ provider, action: "remove" })
+      <div
+        ref={providerScrollContainerRef}
+        id="main-content"
+        className="min-h-0 flex-1 overflow-y-auto scroll-stable overflow-x-hidden px-6 pb-12 pt-4"
+      >
+        <ProviderList
+          {...listCallbacks}
+          providers={providers}
+          currentProviderId={currentProviderId}
+          appId={activeApp}
+          isLoading={isLoading}
+          onSwitch={(provider) =>
+            void (appHas(activeApp, "piFamily")
+              ? handleEnablePiProvider(provider, activeApp)
+              : activeApp === "kimi" ||
+                  activeApp === "copilot" ||
+                  activeApp === "qoder"
+                ? handleAddNativeProvider(provider, activeApp)
+                : switchProvider(provider))
+          }
+          onRemoveFromConfig={
+            appHas(activeApp, "additive")
+              ? (provider) => setConfirmAction({ provider, action: "remove" })
+              : undefined
+          }
+          onDisableOmo={activeApp === "opencode" ? handleDisableOmo : undefined}
+          onDisableOmoSlim={
+            activeApp === "opencode" ? handleDisableOmoSlim : undefined
+          }
+          onSetAsDefault={
+            activeApp === "openclaw" ||
+            activeApp === "opencode" ||
+            activeApp === "qoder"
+              ? (provider, modelId) => void setAsDefaultModel(provider, modelId)
+              : activeApp === "hermes" || activeApp === "kimi"
+                ? (provider) => void switchProvider(provider)
                 : undefined
-            }
-            onDisableOmo={
-              activeApp === "opencode" ? handleDisableOmo : undefined
-            }
-            onDisableOmoSlim={
-              activeApp === "opencode" ? handleDisableOmoSlim : undefined
-            }
-            onSetAsDefault={
-              activeApp === "openclaw" || activeApp === "opencode"
-                ? (provider, modelId) =>
-                    void setAsDefaultModel(provider, modelId)
-                : activeApp === "hermes" || activeApp === "kimi"
-                  ? (provider) => void switchProvider(provider)
-                  : undefined
-            }
-          />
-        </div>
-      </>
+          }
+        />
+      </div>
     );
   };
 
@@ -1878,7 +1872,7 @@ function App() {
           {/* 懒加载弹窗必须待在这个边界里：首次打开时的挂起不能冒到全局错误边界 */}
           {effectiveUsageProvider && (
             <UsageScriptModal
-              key={effectiveUsageProvider.id}
+              key={`${activeApp}:${effectiveUsageProvider.id}:${usageModalSession}`}
               provider={effectiveUsageProvider}
               appId={activeApp}
               isOpen={Boolean(usageProvider)}
@@ -1894,9 +1888,7 @@ function App() {
 
         <OpenTerminalDialog
           provider={terminalProvider}
-          agyMode={
-            activeApp === "agy" && agyMode !== "direct" ? agyMode : undefined
-          }
+          agyMode={agyTerminalMode}
           appId={activeApp}
           onClose={() => setTerminalProvider(null)}
         />

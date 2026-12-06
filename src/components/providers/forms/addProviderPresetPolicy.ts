@@ -15,6 +15,7 @@ const LOGIN_PRESETS: Partial<Record<AppId, readonly string[]>> = {
   kimi: ["Kimi Official"],
   copilot: ["GitHub Copilot"],
   dsh: ["DeepSeek"],
+  qoder: ["Qoder", "Qoder CN"],
 };
 
 export function getAddProviderPresetEntries(

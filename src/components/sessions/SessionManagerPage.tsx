@@ -58,6 +58,13 @@ import { AppGlyph, APP_DISPLAY_NAME } from "@/components/shell/AppGlyph";
 import { extractErrorMessage } from "@/utils/errorUtils";
 import { isMac } from "@/lib/platform";
 import { SearchField } from "@/components/ui/search-field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
   getSessionRowHeight,
@@ -73,6 +80,7 @@ import {
   getSessionKey,
   groupSessionsByProject,
   groupSessionsByTime,
+  isArchivedSession,
   isSessionAppId,
   SESSION_APP_IDS,
   SESSION_SOURCE_PATHS,
@@ -90,6 +98,7 @@ const GROUP_MODE_STORAGE_KEY = "cc-switch.sessionManager.groupMode";
 const EXPANDED_STORAGE_KEY = "cc-switch.sessionManager.expandedProjects";
 
 type AppFilter = SessionAppId | "all";
+type ArchiveFilter = "all" | "archived" | "unarchived";
 type GroupMode = "time" | "project";
 type DeleteSource = "row" | "reader" | "bar";
 
@@ -166,13 +175,30 @@ export function SessionManagerPage({
     useSessionsQuery();
   const sessions = useMemo(() => data ?? [], [data]);
   const { data: settings } = useSettingsQuery();
-  const { updateSettings, autoSaveSettings } = useSettings();
+  const { updateSettings, autoSaveSettings } = useSettings({
+    loadDirectories: false,
+    loadMetadata: false,
+  });
   const contentSearchEnabled = settings?.sessionContentSearchEnabled ?? false;
 
   const [appFilter, setAppFilter] = useState<AppFilter>(
     isSessionAppId(appId) ? appId : "claude",
   );
   const [query, setQuery] = useState("");
+  const [archiveFilter, setArchiveFilter] = useState<ArchiveFilter>("all");
+  const activeArchiveFilter = appFilter === "codex" ? archiveFilter : "all";
+  const archiveScopedSessions = useMemo(
+    () =>
+      activeArchiveFilter === "all"
+        ? sessions
+        : sessions.filter(
+            (session) =>
+              session.providerId === "codex" &&
+              isArchivedSession(session) ===
+                (activeArchiveFilter === "archived"),
+          ),
+    [sessions, activeArchiveFilter],
+  );
   const [groupMode, setGroupMode] = useState<GroupMode>(readGroupMode);
   const [expanded, setExpanded] = useState<Set<string>>(readExpanded);
   const [readerKey, setReaderKey] = useState<string | null>(null);
@@ -264,7 +290,7 @@ export function SessionManagerPage({
   );
 
   const { search: searchSessions } = useSessionSearch({
-    sessions,
+    sessions: archiveScopedSessions,
     providerFilter: appFilter,
     providerIds: availableApps,
   });
@@ -301,9 +327,9 @@ export function SessionManagerPage({
     const metaMatches = searchSessions(query);
     if (contentHits.size === 0) return sortSessionsByTime(metaMatches);
     const seen = new Set(metaMatches.map(getSessionKey));
-    const contentOnly = scopedSessions.filter(
+    const contentOnly = archiveScopedSessions.filter(
       (session) =>
-        (appFilter === "all" || session.providerId === appFilter) &&
+        contentProviderIds.includes(session.providerId) &&
         !seen.has(getSessionKey(session)) &&
         contentHitOf(session) !== undefined,
     );
@@ -312,8 +338,8 @@ export function SessionManagerPage({
     searchSessions,
     query,
     contentHits,
-    scopedSessions,
-    appFilter,
+    archiveScopedSessions,
+    contentProviderIds,
     contentHitOf,
   ]);
 
@@ -417,14 +443,14 @@ export function SessionManagerPage({
   const deleteSessionMutation = useDeleteSessionMutation();
   const isDeleting = deleteSessionMutation.isPending || isBatchDeleting;
 
-  // 选择里去掉已经不存在的会话
+  // 清掉消失或不再符合归档条件的选择，避免批量删除包含筛选范围外的会话。
   useEffect(() => {
-    const valid = new Set(sessions.map(getSessionKey));
+    const valid = new Set(archiveScopedSessions.map(getSessionKey));
     setSelectedKeys((current) => {
       const next = new Set([...current].filter((key) => valid.has(key)));
       return next.size === current.size ? current : next;
     });
-  }, [sessions]);
+  }, [archiveScopedSessions]);
 
   const terminalName = useMemo(() => {
     if (!isMac()) return null;
@@ -560,11 +586,11 @@ export function SessionManagerPage({
 
   const selectedSessions = useMemo(
     () =>
-      sessions.filter(
+      archiveScopedSessions.filter(
         (session) =>
           selectedKeys.has(getSessionKey(session)) && canDeleteSession(session),
       ),
-    [sessions, selectedKeys],
+    [archiveScopedSessions, selectedKeys],
   );
   const matchKeys = useMemo(
     () => new Set(matches.map(getSessionKey)),
@@ -752,6 +778,11 @@ export function SessionManagerPage({
   const appName = (app: string) =>
     isSessionAppId(app) ? APP_DISPLAY_NAME[app] : app;
   const showAppIcon = appFilter === "all";
+  const archiveLabels = {
+    all: t("sessionManager.allArchiveStates", { defaultValue: "全部状态" }),
+    archived: t("sessionManager.archived", { defaultValue: "已归档" }),
+    unarchived: t("sessionManager.unarchived", { defaultValue: "未归档" }),
+  };
   const totalCount = scopedSessions.length;
   const currentCount =
     appFilter === "all" ? totalCount : (counts.get(appFilter) ?? 0);
@@ -1088,6 +1119,17 @@ export function SessionManagerPage({
             setQuery("");
             focusSoon(["session-search"]);
           }}
+        />
+      );
+    }
+    if (activeArchiveFilter !== "all") {
+      return (
+        <EmptyState
+          title={t("sessionManager.noArchiveMatches", {
+            defaultValue: "没有符合此归档状态的会话",
+          })}
+          action={archiveLabels.all}
+          onAction={() => setArchiveFilter("all")}
         />
       );
     }
@@ -1466,6 +1508,33 @@ export function SessionManagerPage({
                 </span>
               </HoverTip>
             )}
+            {appFilter === "codex" && (
+              <Select
+                value={archiveFilter}
+                onValueChange={(value: ArchiveFilter) =>
+                  setArchiveFilter(value)
+                }
+              >
+                <SelectTrigger
+                  aria-label={t("sessionManager.archiveStatus", {
+                    defaultValue: "归档状态",
+                  })}
+                  className="h-8 w-auto max-w-48 gap-2"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(["all", "archived", "unarchived"] as const).map(
+                    (status) => (
+                      <SelectItem key={status} value={status}>
+                        {archiveLabels[status]}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+            )}
+
             <SegmentedControl<GroupMode>
               aria-label={t("sessionManager.groupBy", {
                 defaultValue: "分组方式",
@@ -1602,7 +1671,10 @@ export function SessionManagerPage({
                 className={linkButton}
                 onClick={() =>
                   setSelectedKeys((current) => {
-                    const next = new Set(current);
+                    const next =
+                      activeArchiveFilter === "all"
+                        ? new Set(current)
+                        : new Set<string>();
                     matches
                       .filter(canDeleteSession)
                       .forEach((session) => next.add(getSessionKey(session)));
@@ -1724,6 +1796,15 @@ export function SessionManagerPage({
 
       <SessionDeleteDialog
         targets={deleteTargets}
+        archiveSelection={
+          appFilter === "codex" && deleteSourceRef.current === "bar"
+            ? {
+                status: archiveLabels[activeArchiveFilter],
+                query: trimmedQuery,
+                hiddenCount: hiddenSelected,
+              }
+            : undefined
+        }
         pending={isDeleting}
         onConfirm={() => void handleDeleteConfirm()}
         onCancel={cancelDelete}

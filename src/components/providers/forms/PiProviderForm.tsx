@@ -70,6 +70,7 @@ import {
   type OmpProviderPreset,
 } from "@/config/ompProviderPresets";
 import {
+  findPiProviderPresetByKey,
   piProviderPresets,
   type PiApiFormat,
   type PiProviderPreset,
@@ -561,8 +562,11 @@ export function PiProviderForm({
   );
   const initialPreset = useMemo(() => {
     if (!providerId) return null;
-    const preset =
-      presets.find((candidate) => candidate.providerKey === providerId) ?? null;
+    // 旧 providerKey（改名过的预设）要能回退到现名
+    const preset = isOmp
+      ? (presets.find((candidate) => candidate.providerKey === providerId) ??
+        null)
+      : (findPiProviderPresetByKey(providerId) ?? null);
     if (!preset || !isEdit) return preset;
 
     return optionalText(initialConfig.baseUrl) ===

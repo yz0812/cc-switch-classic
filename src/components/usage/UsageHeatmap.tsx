@@ -7,6 +7,7 @@ import { useUsageFirstDate, useUsageTrends } from "@/lib/query/usage";
 import { cn } from "@/lib/utils";
 import type { UsageRangeSelection } from "@/types/usage";
 import {
+  fmtInt,
   formatTokensShort,
   getLocaleFromLanguage,
   parseFiniteNumber,
@@ -396,21 +397,49 @@ export function UsageHeatmap({
                   </span>
                   {span.weeks.map((column) => {
                     const cell = column[d];
+                    // 未来的格子只是占位，不进焦点顺序
+                    if (cell.future) {
+                      return (
+                        <div
+                          key={cell.key}
+                          aria-hidden="true"
+                          className="aspect-square w-full rounded-[3px]"
+                        />
+                      );
+                    }
                     const level = levelOf(cell.value, heat.thresholds);
+                    // 格子是可聚焦按钮（键盘可达性）：焦点与悬停一样显示 tooltip。
+                    // 经典版不接官方那套单日 / Shift 区间选择（它的载体是行内抽屉，已判 skip）。
+                    const cellCostDigits =
+                      cell.cost > 0 && cell.cost < 0.01 ? 4 : 2;
                     return (
-                      <div
+                      <button
                         key={cell.key}
-                        onMouseEnter={
-                          cell.future
-                            ? undefined
-                            : (event) => showTooltip(cell, event.currentTarget)
+                        type="button"
+                        data-day-key={cell.key}
+                        aria-label={t("usage.heatmap.cellAriaSingle", {
+                          date: cell.date.toLocaleDateString(locale, {
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                          }),
+                          tokens: formatTokensShort(cell.tokens, language),
+                          requests: fmtInt(cell.requests, locale),
+                          cost: money(cell.cost, cellCostDigits),
+                        })}
+                        onMouseEnter={(event) =>
+                          showTooltip(cell, event.currentTarget)
                         }
                         onMouseLeave={() => setHover(null)}
+                        onFocus={(event) =>
+                          showTooltip(cell, event.currentTarget)
+                        }
+                        onBlur={() => setHover(null)}
                         className={cn(
-                          "aspect-square w-full rounded-[3px]",
-                          !cell.future && level === 0 && "bg-subtle",
+                          "relative block aspect-square w-full appearance-none rounded-[3px] border-0 p-0 transition-transform duration-100 hover:scale-110 focus-visible:z-10 motion-reduce:transition-none",
+                          level === 0 && "bg-subtle",
                         )}
-                        style={cell.future ? undefined : cellStyle(level)}
+                        style={cellStyle(level)}
                       />
                     );
                   })}

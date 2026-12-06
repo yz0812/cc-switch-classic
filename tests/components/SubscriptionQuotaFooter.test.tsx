@@ -328,18 +328,18 @@ describe("Antigravity quota groups", () => {
     { name: "agy_third_party_weekly", utilization: 20, resetsAt: null },
   ];
 
-  it("keeps one line per group on the card: the window with the least left", () => {
+  it("keeps the 5-hour window per group on the card even when weekly is tighter", () => {
     renderQuota(agyTiers);
     const details = screen.getByRole("button", { name: "查看各档额度" });
-    expect(details).toHaveTextContent("Gemini:剩余 60%");
-    expect(details).toHaveTextContent("Claude/GPT:剩余 5%");
+    expect(details).toHaveTextContent("Gemini 5 小时:剩余 90%");
+    expect(details).toHaveTextContent("Claude 5 小时:剩余 5%");
     expect(details.querySelector("button")).toBeNull();
-    // 倒计时跟着留下的那档（Gemini 每周）
-    expect(screen.getByText("2d12h")).toBeInTheDocument();
+    // 卡片只展示 5 小时窗口的倒计时，每周重置时间留在明细里。
+    expect(screen.queryByText("2d12h")).not.toBeInTheDocument();
   });
 
-  it("counts the Argon weekly window in the Gemini line, so the card stays two rows", () => {
-    // 按后端排好的顺序：Argon 在 Gemini 每周之后、Claude/GPT 之前
+  it("keeps the Gemini 5-hour line even when Argon weekly is tighter, so the card stays two rows", () => {
+    // 按后端排好的顺序：Argon 在 Gemini 每周之后、Claude 之前
     renderQuota([
       ...agyTiers.slice(0, 2),
       { name: "agy_gemini_argon_weekly", utilization: 70, resetsAt: null },
@@ -350,8 +350,8 @@ describe("Antigravity quota groups", () => {
       screen.getByRole("button", { name: "查看各档额度" }).children,
     ).filter((el) => el.tagName === "SPAN");
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toHaveTextContent("Gemini:剩余 30%");
-    expect(lines[1]).toHaveTextContent("Claude/GPT:剩余 5%");
+    expect(lines[0]).toHaveTextContent("Gemini 5 小时:剩余 90%");
+    expect(lines[1]).toHaveTextContent("Claude 5 小时:剩余 5%");
   });
 
   it("opens one dropdown listing all four windows; ↻ still refreshes", async () => {
@@ -367,8 +367,8 @@ describe("Antigravity quota groups", () => {
     ).toEqual([
       "Gemini 5 小时剩余 90%",
       "Gemini 每周2d12h后重置剩余 60%",
-      "Claude/GPT 5 小时剩余 5%",
-      "Claude/GPT 每周剩余 80%",
+      "Claude 5 小时剩余 5%",
+      "Claude 每周剩余 80%",
     ]);
 
     fireEvent.click(
@@ -389,8 +389,8 @@ describe("Antigravity quota groups", () => {
     for (const name of [
       "Gemini 5 小时: 剩余 90%",
       "Gemini 每周: 剩余 60%",
-      "Claude/GPT 5 小时: 剩余 5%",
-      "Claude/GPT 每周: 剩余 80%",
+      "Claude 5 小时: 剩余 5%",
+      "Claude 每周: 剩余 80%",
     ]) {
       expect(screen.getByRole("meter", { name })).toBeInTheDocument();
     }

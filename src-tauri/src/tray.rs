@@ -35,7 +35,7 @@ const COPILOT_UNIT_PREMIUM: &str = "requests";
 
 pub const TRAY_ID: &str = "cc-switch";
 
-/// 进托盘的应用，顺序和侧栏一致。累加式应用没有「当前供应商」，不进托盘。
+/// 进托盘的应用，固定 6 个（D6）；实际显示哪些、什么顺序看 [`shown_tray_apps`]。
 pub const TRAY_APPS: [AppType; 6] = [
     AppType::Claude,
     AppType::ClaudeDesktop,
@@ -44,6 +44,15 @@ pub const TRAY_APPS: [AppType; 6] = [
     AppType::GrokBuild,
     AppType::Agy,
 ];
+
+/// 托盘实际显示的应用：应用页里没隐藏的，按应用页排的顺序（`appOrder`）。
+fn shown_tray_apps(settings: &crate::settings::AppSettings) -> Vec<AppType> {
+    let visible_apps = settings.visible_apps.clone().unwrap_or_default();
+    AppType::ordered(settings.app_order.as_deref())
+        .into_iter()
+        .filter(|app| TRAY_APPS.contains(app) && visible_apps.is_visible(app))
+        .collect()
+}
 
 /// 问题区最多几行，再多写「还有 N 个问题」。
 const MAX_PROBLEM_ROWS: usize = 2;
@@ -88,6 +97,8 @@ pub struct TrayTexts {
     pub mode_stack: &'static str,
     pub needs_routing_suffix: &'static str,
     pub official_blocked_suffix: &'static str,
+    /// 不是官方订阅、但只能直连的卡（Antigravity 没填 Key、用了自定义 CA 证书）
+    pub direct_only_suffix: &'static str,
     pub open_app_page: &'static str,
     pub add_provider: &'static str,
     pub almost_out: &'static str,
@@ -116,6 +127,13 @@ pub struct TrayTexts {
     pub tier_gemini_flash: &'static str,
     pub tier_gemini_flash_lite: &'static str,
     pub tier_premium: &'static str,
+    /// Antigravity 各档（模型名不翻译，窗口照主界面 `subscription.agy*`）；Claude/GPT 共用的那组
+    /// 照主界面短档名 `subscription.short.agyThirdParty*` 只写 Claude，长了面板一行放不下重置时间
+    pub tier_agy_gemini_five_hour: &'static str,
+    pub tier_agy_gemini_weekly: &'static str,
+    pub tier_agy_third_party_five_hour: &'static str,
+    pub tier_agy_third_party_weekly: &'static str,
+    pub tier_agy_argon_weekly: &'static str,
     pub tier_left: &'static str,
     pub tier_used: &'static str,
     pub tier_used_up: &'static str,
@@ -166,7 +184,7 @@ fn map_locale_to_tray_language(locale: &str) -> &'static str {
 }
 
 /// 读取系统区域并映射为托盘语言码；取不到区域时回退到 `zh`。
-fn detect_system_tray_language() -> &'static str {
+pub(crate) fn detect_system_tray_language() -> &'static str {
     sys_locale::get_locale()
         .as_deref()
         .map(map_locale_to_tray_language)
@@ -195,6 +213,7 @@ impl TrayTexts {
                 mode_stack: "Aggregation",
                 needs_routing_suffix: " (needs routing)…",
                 official_blocked_suffix: " (official plans don't go through routing)",
+                direct_only_suffix: " (direct connection only)",
                 open_app_page: "Open {app} page",
                 add_provider: "Add provider…",
                 almost_out: "almost out",
@@ -221,6 +240,11 @@ impl TrayTexts {
                 tier_gemini_flash: "Flash",
                 tier_gemini_flash_lite: "Flash Lite",
                 tier_premium: "Credits",
+                tier_agy_gemini_five_hour: "Gemini 5-hour",
+                tier_agy_gemini_weekly: "Gemini weekly",
+                tier_agy_third_party_five_hour: "Claude 5-hour",
+                tier_agy_third_party_weekly: "Claude weekly",
+                tier_agy_argon_weekly: "Argon weekly",
                 tier_left: "{label} {value}% left",
                 tier_used: "{label} {value}% used",
                 tier_used_up: "{label} used up",
@@ -254,6 +278,7 @@ impl TrayTexts {
                 mode_stack: "集約",
                 needs_routing_suffix: "（ルーティングが必要）…",
                 official_blocked_suffix: "（公式サブスクリプションはルーティングを通りません）",
+                direct_only_suffix: "（直接接続のみ）",
                 open_app_page: "{app} のページを開く",
                 add_provider: "プロバイダーを追加…",
                 almost_out: "残りわずか",
@@ -280,6 +305,11 @@ impl TrayTexts {
                 tier_gemini_flash: "Flash",
                 tier_gemini_flash_lite: "Flash Lite",
                 tier_premium: "Credits",
+                tier_agy_gemini_five_hour: "Gemini 5時間",
+                tier_agy_gemini_weekly: "Gemini 週間",
+                tier_agy_third_party_five_hour: "Claude 5時間",
+                tier_agy_third_party_weekly: "Claude 週間",
+                tier_agy_argon_weekly: "Argon 週間",
                 tier_left: "{label} 残り {value}%",
                 tier_used: "{label} 使用済み {value}%",
                 tier_used_up: "{label} 使い切り",
@@ -313,6 +343,7 @@ impl TrayTexts {
                 mode_stack: "聚合",
                 needs_routing_suffix: "（需要路由）…",
                 official_blocked_suffix: "（官方訂閱不經過路由）",
+                direct_only_suffix: "（只能直連）",
                 open_app_page: "開啟 {app} 頁面",
                 add_provider: "新增供應商…",
                 almost_out: "快用完",
@@ -337,6 +368,11 @@ impl TrayTexts {
                 tier_gemini_flash: "Flash",
                 tier_gemini_flash_lite: "Flash Lite",
                 tier_premium: "Credits",
+                tier_agy_gemini_five_hour: "Gemini 5 小時",
+                tier_agy_gemini_weekly: "Gemini 每週",
+                tier_agy_third_party_five_hour: "Claude 5 小時",
+                tier_agy_third_party_weekly: "Claude 每週",
+                tier_agy_argon_weekly: "Argon 每週",
                 tier_left: "{labelSp}剩餘 {value}%",
                 tier_used: "{labelSp}已用 {value}%",
                 tier_used_up: "{labelSp}已用完",
@@ -370,6 +406,7 @@ impl TrayTexts {
                 mode_stack: "聚合",
                 needs_routing_suffix: "（需要路由）…",
                 official_blocked_suffix: "（官方订阅不经过路由）",
+                direct_only_suffix: "（只能直连）",
                 open_app_page: "打开 {app} 页面",
                 add_provider: "添加供应商…",
                 almost_out: "快用完",
@@ -394,6 +431,11 @@ impl TrayTexts {
                 tier_gemini_flash: "Flash",
                 tier_gemini_flash_lite: "Flash Lite",
                 tier_premium: "Credits",
+                tier_agy_gemini_five_hour: "Gemini 5 小时",
+                tier_agy_gemini_weekly: "Gemini 每周",
+                tier_agy_third_party_five_hour: "Claude 5 小时",
+                tier_agy_third_party_weekly: "Claude 每周",
+                tier_agy_argon_weekly: "Argon 每周",
                 tier_left: "{labelSp}剩余 {value}%",
                 tier_used: "{labelSp}已用 {value}%",
                 tier_used_up: "{labelSp}已用完",
@@ -480,9 +522,12 @@ enum TierGroup {
     GeminiFlash,
     GeminiFlashLite,
     Premium,
-    /// Antigravity：Gemini 一组（5 小时 + 每周）、Claude 和 GPT 共用一组、Pro 档另有 Argon 每周
-    AgyGemini,
-    AgyThirdParty,
+    /// Antigravity：Gemini、Claude/GPT（共用额度）各有 5 小时和每周两档，Pro 档另有 Argon 每周。
+    /// 每档各一行，同主界面卡片（曾按模型合成一行只留用得多的那档，周限就看不到了）。
+    AgyGeminiFiveHour,
+    AgyGeminiWeekly,
+    AgyThirdPartyFiveHour,
+    AgyThirdPartyWeekly,
     AgyArgon,
 }
 
@@ -509,18 +554,20 @@ const TIER_GROUPS: &[(TierGroup, &[&str])] = {
         (TierGroup::GeminiFlashLite, &[s::TIER_GEMINI_FLASH_LITE]),
         (TierGroup::Premium, &["premium"]),
         (
-            TierGroup::AgyGemini,
-            &[
-                crate::services::subscription_agy::TIER_AGY_GEMINI_FIVE_HOUR,
-                crate::services::subscription_agy::TIER_AGY_GEMINI_WEEKLY,
-            ],
+            TierGroup::AgyGeminiFiveHour,
+            &[crate::services::subscription_agy::TIER_AGY_GEMINI_FIVE_HOUR],
         ),
         (
-            TierGroup::AgyThirdParty,
-            &[
-                crate::services::subscription_agy::TIER_AGY_THIRD_PARTY_FIVE_HOUR,
-                crate::services::subscription_agy::TIER_AGY_THIRD_PARTY_WEEKLY,
-            ],
+            TierGroup::AgyGeminiWeekly,
+            &[crate::services::subscription_agy::TIER_AGY_GEMINI_WEEKLY],
+        ),
+        (
+            TierGroup::AgyThirdPartyFiveHour,
+            &[crate::services::subscription_agy::TIER_AGY_THIRD_PARTY_FIVE_HOUR],
+        ),
+        (
+            TierGroup::AgyThirdPartyWeekly,
+            &[crate::services::subscription_agy::TIER_AGY_THIRD_PARTY_WEEKLY],
         ),
         (
             TierGroup::AgyArgon,
@@ -545,10 +592,35 @@ fn tier_label(texts: &TrayTexts, group: TierGroup, tier_name: &str) -> &'static 
         TierGroup::GeminiFlash => texts.tier_gemini_flash,
         TierGroup::GeminiFlashLite => texts.tier_gemini_flash_lite,
         TierGroup::Premium => texts.tier_premium,
-        // 模型名，不翻译（同前端 `subscription.agyGemini` 等）
-        TierGroup::AgyGemini => "Gemini",
-        TierGroup::AgyThirdParty => "Claude/GPT",
-        TierGroup::AgyArgon => "Argon",
+        TierGroup::AgyGeminiFiveHour => texts.tier_agy_gemini_five_hour,
+        TierGroup::AgyGeminiWeekly => texts.tier_agy_gemini_weekly,
+        TierGroup::AgyThirdPartyFiveHour => texts.tier_agy_third_party_five_hour,
+        TierGroup::AgyThirdPartyWeekly => texts.tier_agy_third_party_weekly,
+        TierGroup::AgyArgon => texts.tier_agy_argon_weekly,
+    }
+}
+
+/// 托盘面板专用的紧凑短档名：去重中文宽字符、让各应用与子账号的进度条垂直对齐。
+fn tier_short_label(texts: &TrayTexts, group: TierGroup, tier_name: &str) -> &'static str {
+    match group {
+        TierGroup::FiveHour => "5h",
+        TierGroup::Weekly => "7d",
+        TierGroup::Fable => "Fable",
+        TierGroup::Monthly if tier_name == crate::services::subscription::TIER_THIRTY_DAY => "30d",
+        TierGroup::Monthly => "Mo",
+        TierGroup::KimiMonthlyTotal => "Mo total",
+        TierGroup::KimiMonthlyCode => "Mo code",
+        TierGroup::Credits => texts.tier_credits,
+        TierGroup::GeminiPro => "Pro",
+        TierGroup::GeminiFlash => "Flash",
+        TierGroup::GeminiFlashLite => "Lite",
+        TierGroup::Premium => "Credits",
+        // Antigravity 每档一行，短名带上窗口才分得清（列宽随最长短名放宽，见面板 `shortLabelWidth`）
+        TierGroup::AgyGeminiFiveHour => "Gemini 5h",
+        TierGroup::AgyGeminiWeekly => "Gemini 7d",
+        TierGroup::AgyThirdPartyFiveHour => "Claude 5h",
+        TierGroup::AgyThirdPartyWeekly => "Claude 7d",
+        TierGroup::AgyArgon => "Argon 7d",
     }
 }
 
@@ -559,6 +631,8 @@ struct QuotaLine {
     left: f64,
     /// 档名（重置说明用；余额等没有档名）。
     label: Option<&'static str>,
+    /// 托盘面板用的紧凑短档名（`5h`、`7d`、`30d`、`Gemini`、`Claude` 等）。
+    short_label: Option<&'static str>,
     resets_at: Option<String>,
     /// 要上色的那段数值（还有余额时的金额，照卡片 `balanceLine` 的 `emphasis`）；其余为空。
     emphasis: Option<String>,
@@ -588,6 +662,7 @@ struct TierEntry<'a> {
 fn tier_line(
     texts: &TrayTexts,
     label: &'static str,
+    short_label: &'static str,
     utilization: f64,
     resets_at: Option<String>,
 ) -> QuotaLine {
@@ -605,6 +680,7 @@ fn tier_line(
         text,
         left,
         label: Some(label),
+        short_label: Some(short_label),
         resets_at,
         emphasis: None,
     }
@@ -626,6 +702,7 @@ fn grouped_tier_lines(texts: &TrayTexts, entries: &[TierEntry<'_>]) -> Vec<Quota
             lines.push(tier_line(
                 texts,
                 tier_label(texts, group, entry.name),
+                tier_short_label(texts, group, entry.name),
                 entry.utilization,
                 entry.resets_at.clone(),
             ));
@@ -706,6 +783,7 @@ fn plan_line(texts: &TrayTexts, data: &crate::provider::UsageData) -> Option<Quo
             text: texts.plan_expired.to_string(),
             left: -1.0,
             label: None,
+            short_label: None,
             resets_at: None,
             emphasis: None,
         });
@@ -721,7 +799,13 @@ fn plan_line(texts: &TrayTexts, data: &crate::provider::UsageData) -> Option<Quo
             return None;
         }
         let utilization = (total - remaining) / total * 100.0;
-        return Some(tier_line(texts, texts.tier_premium, utilization, None));
+        return Some(tier_line(
+            texts,
+            texts.tier_premium,
+            tier_short_label(texts, TierGroup::Premium, ""),
+            utilization,
+            None,
+        ));
     }
     if let Some(remaining) = data.remaining {
         // 余额不提示「快用完」，只有用完才算（和卡片 `quotaRules.balanceLine` 一致）；
@@ -734,6 +818,7 @@ fn plan_line(texts: &TrayTexts, data: &crate::provider::UsageData) -> Option<Quo
             text,
             left,
             label: None,
+            short_label: None,
             resets_at: None,
             emphasis,
         });
@@ -742,6 +827,7 @@ fn plan_line(texts: &TrayTexts, data: &crate::provider::UsageData) -> Option<Quo
         text: fill(texts.used_amount, &[("value", &amount(used, unit))]),
         left: f64::INFINITY,
         label: None,
+        short_label: None,
         resets_at: None,
         emphasis: None,
     })
@@ -926,13 +1012,25 @@ enum TrayUsageSource {
 
 /// Keep the tray's refresh and display paths on the same credentials and toggle.
 fn tray_usage_source(app_type: &AppType, provider: &Provider) -> Option<TrayUsageSource> {
-    // Antigravity 绑号的官方卡和卡片一样：开了官方额度才查（`agy -p /usage` 要起 agy），
-    // 不像别家绑号卡那样默认开着
-    if *app_type == AppType::Agy {
-        if let Some(account_id) = agy_bound_account_id(provider) {
-            return provider_uses_official_subscription(provider)
-                .then_some(TrayUsageSource::AgyAccount(account_id));
+    // Antigravity 官方卡（同卡片）：没存过用量配置时默认查官方额度，和 4.0.44 托盘默认实时查
+    // agy 当前登录的号一致；用户关掉了就不查。绑了号的按账号取，没绑的跟随 agy 当前登录，
+    // 读应用级订阅缓存。
+    if *app_type == AppType::Agy && crate::services::provider::agy_direct::is_official(provider) {
+        let enabled = match provider
+            .meta
+            .as_ref()
+            .and_then(|meta| meta.usage_script.as_ref())
+        {
+            None => true,
+            Some(_) => provider_uses_official_subscription(provider),
+        };
+        if !enabled {
+            return None;
         }
+        return Some(match agy_bound_account_id(provider) {
+            Some(account_id) => TrayUsageSource::AgyAccount(account_id),
+            None => TrayUsageSource::Subscription,
+        });
     }
     // Copilot 反代卡（任意应用下，含聚合成员）：卡片底部恒显示 Copilot 额度，这类卡的
     // 「配置用量查询」入口也已隐藏、存不下开关（#10106），托盘同口径按 Copilot 路径查。
@@ -1057,6 +1155,9 @@ fn is_official_account(app: &AppType, provider: &Provider) -> bool {
 
 /// 官方订阅不经过路由（Codex 官方卡除外）：路由 / 聚合下不能选。
 fn blocked_from_routing(app: &AppType, provider: &Provider) -> bool {
+    if *app == AppType::Agy {
+        return !crate::services::provider::agy_direct::can_route(provider);
+    }
     is_official_account(app, provider)
         && !crate::services::provider::official_provider_supports_proxy_takeover(app, provider)
 }
@@ -1947,7 +2048,14 @@ fn provider_rows(texts: &TrayTexts, snapshot: &AppSnapshot) -> Vec<TrayEntry> {
                     if p.blocked_from_routing {
                         TrayEntry::label(
                             format!("info:{}:blocked:{}", app.as_str(), p.id),
-                            format!("{name}{}", texts.official_blocked_suffix),
+                            format!(
+                                "{name}{}",
+                                if p.official {
+                                    texts.official_blocked_suffix
+                                } else {
+                                    texts.direct_only_suffix
+                                }
+                            ),
                         )
                     } else {
                         TrayEntry::check(provider_id_for(app, &p.id), name, true, is_current(p))
@@ -2015,7 +2123,7 @@ fn app_children(
     let mut children = Vec::new();
 
     let header = match snapshot.mode {
-        // 没有路由模式的应用（Antigravity）只有直连，写出来没有信息量
+        // 没有路由模式的应用只有直连，写出来没有信息量（托盘里的应用现在都有路由模式）
         TrayMode::Direct if !snapshot.app.spec().route_mode => None,
         TrayMode::Direct => Some(texts.header_direct.to_string()),
         TrayMode::Route => Some(texts.header_route.to_string()),
@@ -2178,7 +2286,6 @@ fn collect_snapshots(
     texts: &TrayTexts,
 ) -> Result<(Vec<AppSnapshot>, Vec<TrayProblem>), AppError> {
     let settings = crate::settings::get_settings();
-    let visible_apps = settings.visible_apps.clone().unwrap_or_default();
     let running = service_running(app_state);
     let profiles = if settings.show_profile_switcher {
         app_state.db.get_all_profiles()?
@@ -2188,7 +2295,7 @@ fn collect_snapshots(
 
     let accounts = TrayAccountLabels::load_from_disk(&crate::config::get_app_config_dir());
     let mut snapshots = Vec::new();
-    for app in TRAY_APPS.iter().filter(|app| visible_apps.is_visible(app)) {
+    for app in &shown_tray_apps(&settings) {
         snapshots.push(collect_app_snapshot(
             app_state, texts, &settings, app, running, &profiles, &accounts,
         )?);
@@ -2305,12 +2412,18 @@ pub struct PanelQuota {
     pub note: Option<String>,
     /// ChatGPT 订阅（Codex）可用的额度重置次数；没有这项数据时为空。
     pub reset_credits: Option<usize>,
+    /// 百分比是否按「已用」展示（同设置 `quota_shows_used`）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shows_used: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelQuotaLine {
     pub text: String,
+    /// 托盘面板专用的紧凑短档名（如 `5h`、`7d`、`30d`、`Gemini`、`Claude`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub short_label: Option<String>,
     /// 剩余百分比（0–100）；余额这种没有总额的为空，不画进度条。
     pub left: Option<f64>,
     pub warn: bool,
@@ -2354,6 +2467,7 @@ fn panel_quota(
                 .iter()
                 .map(|line| PanelQuotaLine {
                     text: line.text.clone(),
+                    short_label: line.short_label.map(str::to_string),
                     left: line.left.is_finite().then(|| line.left.clamp(0.0, 100.0)),
                     warn: line.left < WARN_BELOW_PERCENT,
                     resets_at: line.resets_at.clone(),
@@ -2362,11 +2476,13 @@ fn panel_quota(
                 .collect(),
             note: None,
             reset_credits,
+            shows_used: texts.quota_used,
         },
         QuotaView::Failed(_) => PanelQuota {
             lines: Vec::new(),
             note: quota_note(texts, view, now),
             reset_credits: None,
+            shows_used: texts.quota_used,
         },
     }
 }
@@ -2740,10 +2856,14 @@ fn icon_with_problem_dot(icon: &Image<'_>, template: bool) -> Image<'static> {
 /// 出现在鼠标停留的别处，只有退出应用才消失。macOS 上出问题时照样有图标圆点，点开面板能看到问题区。
 pub const TRAY_TOOLTIP_ENABLED: bool = cfg!(not(target_os = "macos"));
 
-/// 悬停提示：平时 `CC Switch Classic`，出问题时 `CC Switch Classic · 需要处理：<问题区第一条>`。额度不算问题。
+/// 托盘默认悬停提示（构建托盘时已设置；无问题时与之相同，启动首轮无需再调 `set_tooltip`）。
+pub const DEFAULT_TRAY_TOOLTIP: &str = "CC Switch Classic";
+
+/// 悬停提示：平时 `CC Switch Classic`，出问题时 `CC Switch Classic · 需要处理：<问题区第一条>`。
+/// 额度不算问题。
 fn tray_tooltip(texts: &TrayTexts, problems: &[TrayProblem]) -> String {
     match problems.first() {
-        None => "CC Switch Classic".to_string(),
+        None => DEFAULT_TRAY_TOOLTIP.to_string(),
         Some(problem) => truncate_chars(
             &fill(
                 texts.tooltip_problem,
@@ -2754,8 +2874,34 @@ fn tray_tooltip(texts: &TrayTexts, problems: &[TrayProblem]) -> String {
     }
 }
 
-/// 现在托盘上的（有没有圆点，悬停提示）；`None` = 托盘图标还没建好，还是建图标时的样子。
+/// 现在托盘上的（有没有圆点，悬停提示）；`None` = 托盘图标还是建图标时的样子（无圆点、默认提示）。
 static APPLIED_INDICATOR: Mutex<Option<(bool, String)>> = Mutex::new(None);
+
+fn plan_indicator_update(
+    applied: &mut Option<(bool, String)>,
+    has_dot: bool,
+    tooltip: String,
+    tooltip_enabled: bool,
+) -> (bool, bool) {
+    let (prev_dot, prev_tip) = match applied.as_ref() {
+        Some((dot, tip)) => (*dot, tip.as_str()),
+        None => (
+            false,
+            if tooltip_enabled {
+                DEFAULT_TRAY_TOOLTIP
+            } else {
+                ""
+            },
+        ),
+    };
+    if applied.is_some() && prev_dot == has_dot && prev_tip == tooltip {
+        return (false, false);
+    }
+    let icon_changed = prev_dot != has_dot;
+    let tooltip_changed = tooltip_enabled && prev_tip != tooltip;
+    *applied = Some((has_dot, tooltip));
+    (icon_changed, tooltip_changed)
+}
 
 /// 问题区有内容时托盘图标加圆点、悬停提示写第一条问题（macOS 不设提示，见
 /// `TRAY_TOOLTIP_ENABLED`）；问题都消失后换回原图标和提示。只在变了时才动（Linux 每次换图标
@@ -2772,15 +2918,13 @@ fn update_problem_indicator(app: &tauri::AppHandle, texts: &TrayTexts, problems:
         String::new()
     };
     // 只在锁里比对和记账：换图标要回主线程执行，不能拿着锁等。
-    let icon_changed = {
+    let (icon_changed, tooltip_changed) = {
         let mut applied = APPLIED_INDICATOR.lock_recover();
-        if applied.as_ref() == Some(&(has_dot, tooltip.clone())) {
-            return;
-        }
-        let changed = applied.as_ref().map_or(has_dot, |(dot, _)| *dot != has_dot);
-        *applied = Some((has_dot, tooltip.clone()));
-        changed
+        plan_indicator_update(&mut applied, has_dot, tooltip.clone(), TRAY_TOOLTIP_ENABLED)
     };
+    if !icon_changed && !tooltip_changed {
+        return;
+    }
     if icon_changed {
         if let Some((base, template)) = base_tray_icon(app) {
             let icon = if has_dot {
@@ -2800,7 +2944,7 @@ fn update_problem_indicator(app: &tauri::AppHandle, texts: &TrayTexts, problems:
         }
     }
     // Linux（AppIndicator）不显示悬停提示，设了也无害。
-    if TRAY_TOOLTIP_ENABLED {
+    if tooltip_changed {
         if let Err(e) = tray.set_tooltip(Some(&tooltip)) {
             log::warn!("[Tray] 更新托盘悬停提示失败: {e}");
         }
@@ -3083,6 +3227,7 @@ pub(crate) fn reveal_main_window(window: &tauri::WebviewWindow, _source: &'stati
     #[cfg(target_os = "windows")]
     let _ = window.set_skip_taskbar(false);
     let _ = window.unminimize();
+    #[cfg(not(target_os = "linux"))]
     crate::window_fit::fit_to_work_area(window);
     let _ = window.show();
     let _ = window.set_focus();
@@ -3459,16 +3604,11 @@ pub(crate) async fn refresh_all_usage_in_tray(app: &tauri::AppHandle) {
     // 与 `create_tray_menu` 保持一致：用户隐藏的 app 不参与外部 API 查询，
     // 避免在未使用的 app 上浪费请求、撞 rate limit 或反复触发鉴权失败日志。
     let settings = crate::settings::get_settings();
-    let visible_apps = settings.visible_apps.unwrap_or_default();
     let official_manual_only = settings.official_quota_manual_only;
 
     let mut usage_futures = Vec::new();
 
-    for app_type in TRAY_APPS.iter() {
-        if !visible_apps.is_visible(app_type) {
-            continue;
-        }
-
+    for app_type in &shown_tray_apps(&settings) {
         let app_type_str = app_type.as_str();
         let log_name = app_type.display_name();
 
@@ -3542,6 +3682,7 @@ pub(crate) async fn refresh_all_usage_in_tray(app: &tauri::AppHandle) {
                             &accounts.0,
                             Some(&account_id),
                             AGY_TRAY_QUOTA_REUSE,
+                            false,
                         )
                         .await
                         {
@@ -3635,10 +3776,9 @@ pub(crate) async fn refresh_panel_provider_usage(app: &tauri::AppHandle) {
         return;
     };
     let settings = crate::settings::get_settings();
-    let visible_apps = settings.visible_apps.unwrap_or_default();
     let official_manual_only = settings.official_quota_manual_only;
     let mut due = Vec::new();
-    for app_type in TRAY_APPS.iter().filter(|app| visible_apps.is_visible(app)) {
+    for app_type in &shown_tray_apps(&settings) {
         let rows = match app_state.db.get_provider_rows(app_type) {
             Ok(rows) => rows.readable,
             Err(e) => {

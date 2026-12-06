@@ -279,14 +279,14 @@ const streamLakeModels = (): PiPresetModel[] => [
 ];
 
 const miniMaxModels = (): PiPresetModel[] => [
+  piModel("minimax/minimax-m4", {
+    id: "MiniMax-M4",
+    thinkingProfile: "minimaxM31",
+  }),
   piModel("minimax/minimax-m3.1-flash", {
     id: "MiniMax-M3.1-Flash",
     maxTokens: 131072,
     thinkingProfile: "minimaxM31",
-  }),
-  piModel("minimax/minimax-m3", {
-    id: "MiniMax-M3",
-    maxTokens: 131072,
   }),
 ];
 
@@ -1737,24 +1737,24 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
     iconColor: "#29E154",
   },
   {
-    name: "TeleAI",
-    providerKey: "cc-switch-teleai",
+    name: "XingChenAGI",
+    providerKey: "cc-switch-xingchenagi",
     websiteUrl: "https://www.teleai.com.cn",
     apiKeyUrl:
       "https://console.teleai.com.cn/model-service-web/system-management/api-key",
     settingsConfig: {
-      name: "TeleAI",
+      name: "XingChenAGI",
       baseUrl: "https://api-maas.teleai.com.cn/v1",
       api: "openai-completions",
       apiKey: "",
       models: [
-        piModel("teleai/xing4.1-preview", {
+        piModel("xingchenagi/xing4.1-preview", {
           id: "Xing4.1-Preview",
         }),
       ],
     },
     category: "cn_official",
-    icon: "teleai",
+    icon: "xingchenagi",
   },
   {
     name: "MiniMax",
@@ -3344,3 +3344,26 @@ function materializeVerifiedThinkingProfiles(
 export const piProviderPresets = piProviderPresetDefinitions.map(
   materializeVerifiedThinkingProfiles,
 );
+
+/**
+ * 预设 providerKey 的旧名 → 现名（D12a）。用户已添加的卡在数据库里仍是旧 key，
+ * 编辑时按 providerKey 找预设要能回退到新 key，否则旧卡会认不出自己来自哪个预设。
+ */
+const PROVIDER_KEY_ALIASES: Record<string, string> = {
+  "cc-switch-teleai": "cc-switch-xingchenagi",
+};
+
+/** 按 providerKey 找预设：先按现名，找不到再按旧名映射。 */
+export function findPiProviderPresetByKey(
+  providerKey: string | null | undefined,
+): PiProviderPreset | undefined {
+  if (!providerKey) return undefined;
+  const exact = piProviderPresets.find(
+    (preset) => preset.providerKey === providerKey,
+  );
+  if (exact) return exact;
+  const renamed = PROVIDER_KEY_ALIASES[providerKey];
+  return renamed
+    ? piProviderPresets.find((preset) => preset.providerKey === renamed)
+    : undefined;
+}

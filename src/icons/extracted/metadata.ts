@@ -455,6 +455,13 @@ export const iconMetadata: Record<string, IconMetadata> = {
     keywords: ["zcode", "z.ai", "zhipu", "glm", "agent", "coding"],
     defaultColor: "#7C3AED",
   },
+  qoder: {
+    name: "qoder",
+    displayName: "Qoder",
+    category: "ai-provider",
+    keywords: ["qoder", "qodercli", "alibaba", "agent", "coding"],
+    defaultColor: "currentColor",
+  },
   teamorouter: {
     name: "teamorouter",
     displayName: "TeamoRouter",
@@ -986,11 +993,20 @@ export const iconMetadata: Record<string, IconMetadata> = {
     category: "ai-provider",
     keywords: ["apione", "api one", "aggregator"],
   },
-  teleai: {
-    name: "teleai",
-    displayName: "TeleAI",
+  xingchenagi: {
+    name: "xingchenagi",
+    displayName: "XingChenAGI",
     category: "ai-provider",
-    keywords: ["teleai", "天翼", "中国电信", "星辰", "xing", "telechat"],
+    keywords: [
+      "xingchenagi",
+      "xingchen",
+      "星辰",
+      "teleai",
+      "天翼",
+      "中国电信",
+      "xing",
+      "telechat",
+    ],
   },
   stringai: {
     name: "stringai",
@@ -1252,8 +1268,23 @@ export const iconMetadata: Record<string, IconMetadata> = {
   },
 };
 
+/**
+ * 图标键的旧名 → 现名（D12a）。预设改名后，用户已保存的供应商卡里 icon 仍是旧键，
+ * 查表前先归一化，否则这些卡的图标会空白、也会按错误的形状处理。
+ * 只放「改名过、且旧卡可能还带着旧键」的键。
+ */
+const ICON_KEY_ALIASES: Record<string, string> = {
+  teleai: "xingchenagi",
+};
+
+/** 图标键归一化：小写 + 旧名映射到现名。 */
+export function normalizeIconKey(name: string): string {
+  const key = name.toLowerCase();
+  return ICON_KEY_ALIASES[key] ?? key;
+}
+
 export function getIconMetadata(name: string): IconMetadata | undefined {
-  return iconMetadata[name.toLowerCase()];
+  return iconMetadata[normalizeIconKey(name)];
 }
 
 export function isTileIcon(name?: string): boolean {
