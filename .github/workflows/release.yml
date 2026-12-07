@@ -2,6 +2,10 @@ name: Verify Classic release packages
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        type: choice
+        options: [both, windows, macos]
+        default: both
       build_run:
         description: Release workflow run containing both ZIPs
         required: true
@@ -10,6 +14,7 @@ permissions:
   contents: read
 jobs:
   windows:
+    if: inputs.platform != 'macos'
     runs-on: windows-2022
     steps:
       - uses: actions/download-artifact@v8
@@ -37,6 +42,7 @@ jobs:
             throw 'Timed out waiting for Classic main window'
           } finally { if (!$proc.HasExited) { $proc.Kill() } }
   macos:
+    if: inputs.platform != 'windows'
     runs-on: macos-15
     steps:
       - uses: actions/download-artifact@v8
