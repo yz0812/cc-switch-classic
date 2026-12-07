@@ -810,9 +810,12 @@ pub(crate) fn custom_model_of(settings: &Value) -> Option<String> {
         .map(str::to_string)
 }
 
-/// 私有目录里 `settings.json` 的补丁：Key 模式加上卡上的模型。
+/// 网关提供直连模型列表。清理旧版原生模型设置，同时保留显式标记的自定义模型注册。
 fn key_profile_patch(projection: &AgyProjection) -> JsonPatch {
-    let mut patch = model_patch(&projection.model);
+    let mut patch = JsonPatch {
+        remove: vec![KeyPath::new(&["modelProvider"]), KeyPath::new(&["model"])],
+        ..JsonPatch::default()
+    };
     let entry = KeyPath::new(&["customModelsConfig", "customModels", "ccs-direct"]);
     if let Some(id) = projection.custom_model_id() {
         patch.set.push((entry, catalog_entry(id, id)));
@@ -888,6 +891,18 @@ pub(crate) struct AgyLaunch {
     pub env: Vec<(&'static str, Option<String>)>,
 }
 
+// 已导出的变量会覆盖私有网关配置，旧版 Gemini 凭据也无需传入直连子进程。
+const DIRECT_LAUNCH_CLEARED_ENV: &[&str] = &[
+    "GEMINI_API_KEY",
+    "GOOGLE_GEMINI_BASE_URL",
+    "AGY_LLM_GATEWAY_URL",
+    "AGY_LLM_GATEWAY_API_KEY",
+    "AGY_LLM_GATEWAY_WIRE_PROTOCOL",
+    "AGY_LLM_GATEWAY_MODELS",
+    "AGY_LLM_GATEWAY_HEADERS",
+    "AGY_LLM_GATEWAY_CA_CERT",
+];
+
 /// 准备在终端里启动某张卡：Key 卡会建好（或更新）它的私有目录，网关写在私有目录自己的
 /// `config/config.json` 里，不管现在启用的是哪张卡都只用这张卡的网关。
 pub(crate) fn prepare_launch(provider_id: &str, settings: &Value) -> Result<AgyLaunch, AppError> {
@@ -905,10 +920,10 @@ pub(crate) fn prepare_launch(provider_id: &str, settings: &Value) -> Result<AgyL
     Ok(AgyLaunch {
         gemini_dir: Some(dir),
         model: projection.custom_model_id().map(str::to_string),
-        env: vec![
-            ("GEMINI_API_KEY", projection.api_key.clone()),
-            ("GOOGLE_GEMINI_BASE_URL", projection.base_url.clone()),
-        ],
+        env: DIRECT_LAUNCH_CLEARED_ENV
+            .iter()
+            .map(|name| (*name, None))
+            .collect(),
     })
 }
 
@@ -1578,16 +1593,16 @@ mod tests {
     }
 
     #[test]
-    fn key_profile_patch_writes_the_cards_model_into_the_private_profile() {
+    fn key_profile_patch_drops_legacy_model_settings() {
         let p = projection(json!({
             "env":{"GEMINI_API_KEY":"fixture"},
             "config":{"model":{"name":"Gemini 3.1 Pro (High)"}}
         }));
-        let doc = patched(&key_profile_patch(&p), r#"{"theme":"dark","model":"old"}"#);
-        assert_eq!(
-            doc,
-            json!({"theme": "dark", "modelProvider": "gemini", "model": "Gemini 3.1 Pro (High)"})
+        let doc = patched(
+            &key_profile_patch(&p),
+            r#"{"theme":"dark","modelProvider":"gemini","model":"old"}"#,
         );
+        assert_eq!(doc, json!({"theme": "dark"}));
     }
 
     #[test]
@@ -2059,10 +2074,14 @@ mod integration_tests {
         assert_eq!(launch.gemini_dir.as_deref(), Some(dir.as_path()));
         // Keys never travel in the environment; exported gateway variables are cleared.
         assert!(launch.env.iter().all(|(_, value)| value.is_none()));
-        assert!(launch
-            .env
-            .iter()
-            .any(|(name, _)| *name == "AGY_LLM_GATEWAY_HEADERS"));
+        for name in [
+            "GEMINI_API_KEY",
+            "GOOGLE_GEMINI_BASE_URL",
+            "AGY_LLM_GATEWAY_URL",
+            "AGY_LLM_GATEWAY_HEADERS",
+        ] {
+            assert!(launch.env.contains(&(name, None)));
+        }
 
         let settings = read_json(&dir.join("antigravity-cli/settings.json"));
         assert_eq!(settings, json!({"trustedWorkspaces": ["/w"]}));

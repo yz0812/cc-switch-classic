@@ -697,7 +697,7 @@ fn claude_account_terminal_launch(config_dir: Option<PathBuf>) -> ProviderLaunch
 }
 
 /// Antigravity CLI：官方登录卡跑 `agy`，卡上设了模型就加 `--model`（只对这次会话生效）；
-/// Key 卡用它的私有 `--gemini_dir`，Key 和地址只经环境变量传给这一个进程。
+/// 直连 Key 卡通过私有 `--gemini_dir` 读取本卡网关配置，并清理继承的网关环境变量。
 fn agy_terminal_launch(provider: &crate::provider::Provider) -> Result<ProviderLaunch, String> {
     let launch = crate::services::provider::agy_direct::terminal_launch(provider)?;
     agy_provider_launch(launch)
