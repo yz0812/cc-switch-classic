@@ -1,332 +1,74 @@
-name: Release
-
+name: Verify Classic release packages
 on:
-  push:
-    tags:
-      - 'v*'
-  # 手动触发即干跑：仅构建 Windows x64 便携包，产物只留在 workflow 里，不建 GitHub Release
   workflow_dispatch:
-
+    inputs:
+      build_run:
+        description: Release workflow run containing both ZIPs
+        required: true
 permissions:
+  actions: read
   contents: read
-
-concurrency:
-  # 带上事件名：手动干跑也能选 tag，和正式发布同组会把正在跑的发布取消掉
-  group: release-${{ github.event_name }}-${{ github.ref_name }}
-  cancel-in-progress: true
-
 jobs:
-  # 应用内更新摘要（src/whats-new/<版本>.json，见同目录 README）随安装包发出。漏写的话
-  # 升级到这一版的用户什么也看不到；结构写坏的话弹窗渲染出错，整个应用落进错误页。
-  # 放在最前面查，不白跑编译。推 tag 和 push main 同时发生，不能指望 CI 先跑完单测，
-  # 所以这里自己跑一遍检查所有随包摘要的那份单测。
-  whats-new-check:
-    name: Check in-app what's new summaries
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      # 手动干跑可以在任意分支上跑，那时这一版的摘要可能还没写，只在推 tag 时要求存在
-      - name: Require this version's summary
-        if: github.event_name == 'push' && github.ref_type == 'tag'
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          file="src/whats-new/${TAG#v}.json"
-          if [ ! -f "$file" ]; then
-            echo "::error file=$file::Missing $file. Write the in-app summary for $TAG (see src/whats-new/README.md); use \"items\": [] to skip the popup."
-            exit 1
-          fi
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '20'
-
-      - name: Setup pnpm
-        env:
-          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-        run: |
-          corepack enable
-          corepack install
-          pnpm --version
-
-      - name: Get pnpm store directory
-        id: pnpm-store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-pnpm-store-
-
-      - name: Install frontend deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Validate all summaries
-        run: pnpm vitest run tests/config/whatsNewEntries.test.ts
-
-  release:
-    name: Build Windows x64 portable ZIP
-    needs: whats-new-check
+  windows:
     runs-on: windows-2022
-    timeout-minutes: 90
-    env:
-      CARGO_BUILD_JOBS: "2"
-      CARGO_INCREMENTAL: "0"
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - uses: actions/download-artifact@v8
         with:
-          node-version: "20"
-          cache: pnpm
-
-      - name: Read pinned Rust toolchain
-        id: rust-toolchain
-        shell: pwsh
-        run: |
-          $channel = (Select-String -Path rust-toolchain.toml -Pattern '^channel\s*=\s*"([^"]+)"').Matches.Groups[1].Value
-          if (-not $channel) { throw 'Missing pinned Rust toolchain' }
-          "channel=$channel" >> $env:GITHUB_OUTPUT
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ steps.rust-toolchain.outputs.channel }}
-          targets: x86_64-pc-windows-msvc
-
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: src-tauri -> target
-          shared-key: windows-x64-portable
-
-      - name: Install frontend deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Verify portable packaging
-        run: node --test tests/maintenance/windows-portable.test.mjs
-
-      - name: Resolve Classic version
-        id: version
-        shell: pwsh
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-          IS_TAG_PUSH: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
-        run: |
-          $version = (Select-String -Path src/lib/classicVersion.ts -Pattern 'export const CLASSIC_VERSION = "([^"]+)"').Matches.Groups[1].Value
-          $rustVersion = (Select-String -Path src-tauri/src/commands/misc.rs -Pattern 'const CLASSIC_VERSION: &str = "([^"]+)"').Matches.Groups[1].Value
-          if (-not $version -or $version -ne $rustVersion) { throw 'Classic version constants differ or are missing' }
-          if ($env:IS_TAG_PUSH -eq 'true' -and $env:RELEASE_TAG -ne "v$version") { throw 'Tag does not match Classic version' }
-          "classic=$version" >> $env:GITHUB_OUTPUT
-
-      # 只编译 exe；不运行 bundler，也不需要 Tauri 签名私钥。
-      - name: Build portable executable
-        run: pnpm tauri build --target x86_64-pc-windows-msvc --no-bundle -- --locked
-
-      - name: Package portable ZIP
-        shell: pwsh
-        env:
-          CLASSIC_VERSION: ${{ steps.version.outputs.classic }}
-        run: |
-          ./scripts/package-windows-portable.ps1 -Version $env:CLASSIC_VERSION
-          $assets = @(Get-ChildItem -LiteralPath release-assets -File)
-          if ($assets.Count -ne 1 -or $assets[0].Extension -ne '.zip') { throw 'Expected exactly one portable ZIP' }
-
-      - name: Upload portable ZIP to workflow
-        uses: actions/upload-artifact@v7
-        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run }}
           name: windows-x64-portable
-          path: release-assets/CC-Switch-Classic-v${{ steps.version.outputs.classic }}-Windows-Portable.zip
-          if-no-files-found: error
-
-  # macOS ARM64（Apple Silicon）应用包。仓库没有 Apple 签名材料，这里用 ad-hoc 签名
-  # 打包成可拖入「应用程序」的 .app ZIP；首次启动仍需用户手动放行。
-  # macos-15 的 arm64 队列连续两次在 15 分钟后被取消，改用当前的 macos-26（arm64）。
-  release-macos:
-    name: Build macOS ARM64 app ZIP
-    needs: whats-new-check
-    runs-on: macos-26
-    timeout-minutes: 90
-    env:
-      CARGO_BUILD_JOBS: "2"
-      CARGO_INCREMENTAL: "0"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: "20"
-          cache: pnpm
-
-      - name: Read pinned Rust toolchain
-        id: rust-toolchain
+      - shell: pwsh
         run: |
-          set -euo pipefail
-          channel=$(sed -n 's/^channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -n1)
-          if [ -z "$channel" ]; then
-            echo "::error::Missing pinned Rust toolchain"
-            exit 1
-          fi
-          echo "channel=$channel" >> "$GITHUB_OUTPUT"
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ steps.rust-toolchain.outputs.channel }}
-          targets: aarch64-apple-darwin
-
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: src-tauri -> target
-          shared-key: macos-arm64-app
-
-      - name: Install frontend deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Resolve Classic version
-        id: version
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-          IS_TAG_PUSH: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
-        run: |
-          set -euo pipefail
-          version=$(sed -n 's/.*export const CLASSIC_VERSION = "\([^"]*\)".*/\1/p' src/lib/classicVersion.ts | head -n1)
-          rust_version=$(sed -n 's/.*const CLASSIC_VERSION: &str = "\([^"]*\)".*/\1/p' src-tauri/src/commands/misc.rs | head -n1)
-          if [ -z "$version" ] || [ "$version" != "$rust_version" ]; then
-            echo "::error::Classic version constants differ or are missing"
-            exit 1
-          fi
-          if [ "$IS_TAG_PUSH" = "true" ] && [ "$RELEASE_TAG" != "v$version" ]; then
-            echo "::error::Tag does not match Classic version"
-            exit 1
-          fi
-          echo "classic=$version" >> "$GITHUB_OUTPUT"
-
-      # 只构建 .app bundle；关闭 updater 产物以免要求 Tauri 签名私钥。
-      - name: Build macOS app bundle
-        run: pnpm tauri build --target aarch64-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
-
-      - name: Package macOS app ZIP
-        env:
-          CLASSIC_VERSION: ${{ steps.version.outputs.classic }}
-        run: |
-          set -euo pipefail
-          app="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/CC Switch Classic.app"
-          if [ ! -d "$app" ]; then
-            echo "::error::Missing app bundle: $app"
-            exit 1
-          fi
-          codesign --force --deep --sign - "$app"
-          codesign --verify --deep --strict "$app"
-          mkdir -p release-assets
-          archive="release-assets/CC-Switch-Classic-v${CLASSIC_VERSION}-macOS-ARM64.zip"
-          ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
-          test -s "$archive"
-
-      - name: Upload macOS app ZIP to workflow
-        uses: actions/upload-artifact@v7
-        with:
-          name: macos-arm64-app
-          path: release-assets/CC-Switch-Classic-v${{ steps.version.outputs.classic }}-macOS-ARM64.zip
-          if-no-files-found: error
-
-  # 手动运行仅上传 Actions artifact；只有推版本标签才创建正式 Release。
-  publish:
-    name: Publish Windows and macOS Releases
-    needs: [release, release-macos]
-    runs-on: ubuntu-22.04
-    if: github.event_name == 'push' && github.ref_type == 'tag'
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout CHANGELOG source
-        uses: actions/checkout@v6
-        with:
-          sparse-checkout: CHANGELOG.md
-
-      - name: Download Windows portable ZIP
-        uses: actions/download-artifact@v8
-        with:
-          name: windows-x64-portable
-          path: release-assets
-
-      - name: Download macOS app ZIP
-        uses: actions/download-artifact@v8
-        with:
-          name: macos-arm64-app
-          path: release-assets
-
-      - name: Validate release assets
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          expected_windows="release-assets/CC-Switch-Classic-${TAG}-Windows-Portable.zip"
-          expected_macos="release-assets/CC-Switch-Classic-${TAG}-macOS-ARM64.zip"
-          test -s "$expected_windows"
-          test -s "$expected_macos"
-          test "$(find release-assets -type f | wc -l)" -eq 2
-
-      - name: Resolve release notes
-        env:
-          TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          VERSION="${TAG#v}"
-          awk -v ver="$VERSION" '
-            BEGIN { insec = 0 }
-            /^## / {
-              if (insec) { exit }
-              if (index($0, "Classic") > 0 && index($0, ver) > 0) { insec = 1; next }
+          $zip = Get-Item 'CC-Switch-Classic-v1.4.0-Windows-Portable.zip'
+          Get-FileHash $zip
+          $root = Join-Path $env:RUNNER_TEMP 'classic-smoke'
+          Expand-Archive $zip -DestinationPath $root
+          $names = @(Get-ChildItem -Force $root | Sort-Object Name | ForEach-Object Name)
+          if (($names -join ',') -ne 'cc-switch.exe,portable.ini') { throw 'Unexpected ZIP contents' }
+          $env:CC_SWITCH_TEST_HOME = (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'classic-home')).FullName
+          $proc = Start-Process (Join-Path $root 'cc-switch.exe') -WindowStyle Hidden -PassThru
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep 1
+              $proc.Refresh()
+              if ($proc.HasExited) { throw "Exited with $($proc.ExitCode)" }
+              if ($proc.MainWindowTitle -eq 'CC Switch Classic') { Write-Host 'Classic main window opened'; return }
             }
-            insec { print }
-          ' CHANGELOG.md > changelog-section.md
-          test -s changelog-section.md || { echo '::error::Missing Classic CHANGELOG section'; exit 1; }
-          {
-            echo "## CC Switch Classic ${TAG}"
-            echo
-            echo "### 本次更新"
-            echo
-            cat changelog-section.md
-            echo
-            echo "### 下载"
-            echo
-            echo "- Windows x64 便携包：CC-Switch-Classic-${TAG}-Windows-Portable.zip。解压后运行 cc-switch.exe，并保留同目录的 portable.ini。需要已安装 Microsoft Edge WebView2 Runtime。"
-            echo "- macOS ARM64（Apple Silicon）应用包：CC-Switch-Classic-${TAG}-macOS-ARM64.zip。解压后把 App 拖入「应用程序」。包未做 Apple 签名与公证，首次启动请按住 Control 点击 App 再选「打开」；仍被拦截时可在终端执行 xattr -cr \"/Applications/CC Switch Classic.app\"。"
-            echo
-            echo "便携版通过下载新 ZIP 手动更新，不提供安装器和签名更新清单。"
-            echo
-            echo "问题反馈：https://github.com/${REPO}/issues"
-          } > release-notes.md
-
-      - name: Publish release assets
-        uses: softprops/action-gh-release@v3
+            throw 'Timed out waiting for Classic main window'
+          } finally { if (!$proc.HasExited) { $proc.Kill() } }
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v8
         with:
-          tag_name: ${{ github.ref_name }}
-          prerelease: false
-          name: CC Switch Classic ${{ github.ref_name }}
-          body_path: release-notes.md
-          files: |
-            release-assets/CC-Switch-Classic-${{ github.ref_name }}-Windows-Portable.zip
-            release-assets/CC-Switch-Classic-${{ github.ref_name }}-macOS-ARM64.zip
-          fail_on_unmatched_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run }}
+          name: macos-arm64-app
+      - shell: bash
+        run: |
+          set -euo pipefail
+          archive=CC-Switch-Classic-v1.4.0-macOS-ARM64.zip
+          shasum -a 256 "$archive"
+          dest="$RUNNER_TEMP/classic-smoke"
+          mkdir -p "$dest"
+          ditto -x -k "$archive" "$dest"
+          app="$dest/CC Switch Classic.app"
+          codesign --verify --strict --deep "$app"
+          binary="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
+          lipo -verify_arch arm64 "$binary"
+          export CC_SWITCH_TEST_HOME="$RUNNER_TEMP/classic-home"
+          mkdir -p "$CC_SWITCH_TEST_HOME"
+          "$binary" >"$RUNNER_TEMP/classic-startup.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          for i in {1..60}; do
+            kill -0 "$app_pid"
+            if test -s "$CC_SWITCH_TEST_HOME/.cc-switch/cc-switch.db"; then
+              sleep 5
+              kill -0 "$app_pid"
+              echo 'Classic launched and initialized its database'
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
