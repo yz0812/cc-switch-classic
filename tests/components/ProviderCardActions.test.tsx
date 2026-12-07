@@ -466,11 +466,12 @@ describe("ProviderCardActions — open terminal", () => {
       name: "provider.openTerminal",
     });
     expect(button).toHaveAttribute("disabled");
-    await user.click(button);
-    expect(onOpenTerminal).not.toHaveBeenCalled();
+    await user.hover(button);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "provider.openTerminalNeedsRoute",
     );
+    await user.click(button);
+    expect(onOpenTerminal).not.toHaveBeenCalled();
   });
 
   it("isn't shown for apps without it", () => {
