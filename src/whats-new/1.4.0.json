@@ -1,0 +1,26 @@
+{
+  "version": "1.4.0",
+  "items": [
+    {
+      "type": "new",
+      "zh": "新增 Qoder CLI，可选择国际版或国内版配置目录。",
+      "zh-TW": "新增 Qoder CLI，可選擇國際版或中國版設定目錄。",
+      "en": "Manage Qoder CLI and choose the international or Chinese edition’s configuration directory.",
+      "ja": "Qoder CLI に対応し、国際版と中国版の設定先を選べるようになりました。"
+    },
+    {
+      "type": "fix",
+      "zh": "Antigravity 直连使用当前卡片的网关配置，避免串用凭据。",
+      "zh-TW": "Antigravity 直連使用目前卡片的閘道設定，避免混用憑證。",
+      "en": "Antigravity direct connections use the selected card’s gateway credentials.",
+      "ja": "Antigravity の直接接続では、選択したカードのゲートウェイ認証情報を使用します。"
+    },
+    {
+      "type": "fix",
+      "zh": "Antigravity 路由启动时会载入卡片保存的模型列表和默认模型。",
+      "zh-TW": "Antigravity 路由啟動時會載入卡片儲存的模型清單和預設模型。",
+      "en": "Antigravity loads the card’s saved model list and default model when routing starts.",
+      "ja": "Antigravity のルーティング開始時にカードのモデル一覧と既定モデルを読み込みます。"
+    }
+  ]
+}

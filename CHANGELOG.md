@@ -5,6 +5,13 @@ All notable changes to CC Switch will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Classic（经典版）1.4.0 — 2026-12-07
+
+- 官方内核从 4.0.45 升至 4.0.48。新增 Qoder CLI，国际版和国内版共用供应商卡片，可按设备选择要写入配置的版本。
+- Antigravity 路由启动时会注册卡片保存的模型列表和默认模型，终端选模可识别 Gemini 兼容接口返回的裸模型 ID。
+- Antigravity 直连使用当前卡片的私有网关配置，避免继承其他网关的环境变量；迁移旧模型设置时保留显式指定的自定义模型。
+- Gemini 路由按实际目标模型处理思考预算，首次请求与重试使用相同规则。
+
 ## Classic（经典版）1.3.3 — 2026-12-03
 
 - 补充 Antigravity 会话计时排查说明。核对同一数据根目录中的 `brain/<会话ID>/.system_generated/logs/transcript_full.jsonl` 与 `conversations/<会话ID>.db`，两个位置的会话 ID 应一致。说明同时列出首字和速度的显示条件。
