@@ -37,9 +37,15 @@ jobs:
               Start-Sleep 1
               $proc.Refresh()
               if ($proc.HasExited) { throw "Exited with $($proc.ExitCode)" }
-              if ($proc.MainWindowTitle -eq 'CC Switch Classic') { Write-Host 'Classic main window opened'; return }
+              $db = Get-Item (Join-Path $env:CC_SWITCH_TEST_HOME '.cc-switch/cc-switch.db') -ErrorAction SilentlyContinue
+              $webview = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe' AND ParentProcessId=$($proc.Id)"
+              if ($db.Length -gt 0 -and $webview) {
+                Write-Host 'Classic initialized its database and started WebView2'
+                return
+              }
             }
-            throw 'Timed out waiting for Classic main window'
+            Get-ChildItem -Recurse $env:CC_SWITCH_TEST_HOME -File | Select-Object Name,Length -First 30
+            throw 'Timed out waiting for Classic WebView2 and database'
           } finally { if (!$proc.HasExited) { $proc.Kill() } }
   macos:
     if: inputs.platform != 'windows'
