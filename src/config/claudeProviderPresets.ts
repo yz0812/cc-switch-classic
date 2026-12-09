@@ -465,7 +465,7 @@ export const providerPresets: ProviderPreset[] = [
     name: "SudoCode.chat",
     family: "sudocode",
     websiteUrl: "https://sudocode.chat",
-    apiKeyUrl: "https://links.sudocode.chat/cc-switch-app",
+    apiKeyUrl: "https://sudocode.chat",
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://api.sudocode.chat",

@@ -1199,7 +1199,7 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
     name: "SudoCode.chat",
     family: "sudocode",
     websiteUrl: "https://sudocode.chat",
-    apiKeyUrl: "https://links.sudocode.chat/cc-switch-app",
+    apiKeyUrl: "https://sudocode.chat",
     settingsConfig: {
       npm: "@ai-sdk/openai",
       name: "SudoCode.chat",

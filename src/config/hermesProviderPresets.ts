@@ -642,7 +642,7 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
     name: "SudoCode.chat",
     family: "sudocode",
     websiteUrl: "https://sudocode.chat",
-    apiKeyUrl: "https://links.sudocode.chat/cc-switch-app",
+    apiKeyUrl: "https://sudocode.chat",
     settingsConfig: {
       name: "sudocode",
       base_url: "https://api.sudocode.chat/v1",
