@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { ProviderForm } from "@/components/providers/forms/ProviderForm";
+import { AddProviderPresetContext } from "@/components/providers/forms/addProviderPresetPolicy";
 import { createTestQueryClient } from "../utils/testQueryClient";
 
 vi.mock("@/components/JsonEditor", () => ({
@@ -55,6 +56,36 @@ function renderLogin(
 }
 
 describe("Antigravity login and API authentication", () => {
+  it("adds the Google Official card without a gateway or API key", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <AddProviderPresetContext.Provider value="agy">
+          <ProviderForm
+            appId="agy"
+            submitLabel="save-provider"
+            onSubmit={onSubmit}
+            onCancel={vi.fn()}
+          />
+        </AddProviderPresetContext.Provider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        expanded: false,
+        name: /providerPreset\.label/,
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Google Official" }));
+    fireEvent.click(screen.getByRole("button", { name: "save-provider" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    const [card] = onSubmit.mock.calls[0];
+    expect(card.presetCategory).toBe("official");
+    const settings = JSON.parse(card.settingsConfig);
+    expect(settings.gateway).toBeUndefined();
+    expect(settings.env?.GEMINI_API_KEY).toBeUndefined();
+  });
+
   it("saves an imported login after changing its model without a missing-key warning", async () => {
     // 导入的登录卡一律是 official（agy_config 导入时设定）
     const onSubmit = renderLogin({}, "agy", "official");

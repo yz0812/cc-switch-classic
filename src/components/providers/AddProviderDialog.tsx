@@ -61,23 +61,9 @@ export function AddProviderDialog({
   modeView,
 }: AddProviderDialogProps) {
   const { t } = useTranslation();
-  // OpenCode and OpenClaw don't support universal providers
+  // 统一供应商只能同步到这三个应用（`UniversalProviderApps`）
   const showUniversalTab =
-    appId !== "opencode" &&
-    appId !== "openclaw" &&
-    appId !== "hermes" &&
-    appId !== "pi" &&
-    appId !== "omp" &&
-    appId !== "mcode" &&
-    appId !== "dsh" &&
-    appId !== "kimi" &&
-    appId !== "qoder" &&
-    appId !== "copilot" &&
-    appId !== "workbuddy" &&
-    appId !== "codebuddy" &&
-    appId !== "zcode" &&
-    appId !== "grokbuild" &&
-    appId !== "claude-desktop";
+    appId === "claude" || appId === "codex" || appId === "gemini";
   const [manageUniversalOpen, setManageUniversalOpen] = useState(false);
   const [universalFormOpen, setUniversalFormOpen] = useState(false);
   const [selectedUniversalPreset, setSelectedUniversalPreset] =

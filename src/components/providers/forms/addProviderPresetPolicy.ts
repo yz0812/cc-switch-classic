@@ -11,6 +11,7 @@ const LOGIN_PRESETS: Partial<Record<AppId, readonly string[]>> = {
   "claude-desktop": ["Claude Desktop Official"],
   codex: ["OpenAI Official"],
   gemini: ["Google Official"],
+  agy: ["Google Official"],
   grokbuild: ["Grok Official"],
   kimi: ["Kimi Official"],
   copilot: ["GitHub Copilot"],

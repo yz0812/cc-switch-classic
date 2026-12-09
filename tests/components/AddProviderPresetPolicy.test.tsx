@@ -66,7 +66,7 @@ const cases: [AppId, AnyPreset[], string[]][] = [
   ["pi", piProviderPresets, []],
   ["omp", ompProviderPresets, []],
   ["mcode", mcodeProviderPresets, []],
-  ["agy", [], []],
+  ["agy", geminiProviderPresets, ["Google Official"]],
 ];
 
 const entriesFor = (appId: AppId, presets: AnyPreset[]): PresetEntry[] =>
