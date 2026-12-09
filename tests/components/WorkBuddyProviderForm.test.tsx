@@ -554,7 +554,8 @@ describe("WorkBuddyProviderForm", () => {
       expect(client.getQueryData(["workbuddy", "modelOwners"])).toBeDefined(),
     );
     openPresets();
-    fireEvent.click(screen.getByText("OpenCode Go"));
+    // OpenCode 的 Go 和 Zen 合成一行，默认选 Go；图标的 <title> 也叫 OpenCode，排除掉
+    fireEvent.click(screen.getByText("OpenCode", { ignore: "title" }));
 
     expect(
       await screen.findByText("workbuddy.form.presetModelsSkipped"),

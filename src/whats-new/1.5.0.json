@@ -1,0 +1,26 @@
+{
+  "version": "1.5.0",
+  "items": [
+    {
+      "type": "fix",
+      "zh": "Antigravity 可添加 Google Official 卡。",
+      "zh-TW": "Antigravity 可新增 Google Official 卡。",
+      "en": "Add a Google Official card in Antigravity.",
+      "ja": "Antigravity で Google Official カードを追加できます。"
+    },
+    {
+      "type": "improve",
+      "zh": "系统网关覆盖 Antigravity 配置时显示提示。",
+      "zh-TW": "系統閘道覆寫 Antigravity 設定時顯示提示。",
+      "en": "Show when a system gateway overrides Antigravity settings.",
+      "ja": "システムのゲートウェイが Antigravity の設定を上書きすると通知します。"
+    },
+    {
+      "type": "new",
+      "zh": "供应商和模型用量表支持按指标排序。",
+      "zh-TW": "供應商與模型用量表可依指標排序。",
+      "en": "Sort provider and model usage tables by metric.",
+      "ja": "プロバイダーとモデルの使用量を指標別に並べ替えられます。"
+    }
+  ]
+}

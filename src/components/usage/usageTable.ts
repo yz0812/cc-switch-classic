@@ -5,6 +5,7 @@
  */
 export const usageTable = {
   /** 外层：窄窗口时表格在这里横向滚动 */
+  groupGap: "ps-7",
   scroller: "w-full overflow-x-auto",
   table: "w-full border-collapse text-body tabular-nums",
   headRow: "h-9 border-b border-border text-caption text-fg-2",

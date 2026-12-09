@@ -8,21 +8,13 @@ import {
   type Language,
 } from "@/i18n/languages";
 import type { Settings } from "@/types";
-import { sanitizeDir, sanitizeDirectoryFields } from "@/config/directoryApps";
+import {
+  ALL_DIRECTORY_FIELDS,
+  sanitizeDir,
+  sanitizeDirectoryFields,
+} from "@/config/directoryApps";
 
-export const DIRECTORY_KEYS = [
-  "claudeConfigDir",
-  "codexConfigDir",
-  "geminiConfigDir",
-  "grokConfigDir",
-  "opencodeConfigDir",
-  "openclawConfigDir",
-  "hermesConfigDir",
-  "piConfigDir",
-  "ompConfigDir",
-  "dshConfigDir",
-  "zcodeConfigDir",
-] as const;
+export const DIRECTORY_KEYS = ALL_DIRECTORY_FIELDS;
 
 export type SettingsFormState = Omit<Settings, "language"> & {
   language: Language;

@@ -5,6 +5,13 @@ All notable changes to CC Switch will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Classic（经典版）1.5.0 — 2026-12-09
+
+- 同步官方 main 至 `4dc4bdc6`（内核版本 4.0.51），包含 v4.0.51 标签之后的改动。
+- Antigravity 新增供应商可选 Google Official，系统级网关覆盖用户配置时显示提示。
+- 修复 Antigravity 启动终端时检查网关与切换账号的顺序，补齐 Gemini 4 模型和思考档位。
+- 供应商和模型用量统计支持按指标排序，方便比较请求量和响应表现。
+
 ## Classic（经典版）1.4.0 — 2026-12-07
 
 - 官方内核从 4.0.45 升至 4.0.48。新增 Qoder CLI，国际版和国内版共用供应商卡片，可按设备选择要写入配置的版本。

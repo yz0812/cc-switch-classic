@@ -15,7 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Plus } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Provider, VisibleApps } from "@/types";
-import { type AppTypeFilter } from "@/types/usage";
+import { KNOWN_APP_TYPES, type AppTypeFilter } from "@/types/usage";
 import type { EnvConflict } from "@/types/env";
 import type { SubscriptionQuota } from "@/types/subscription";
 import {
@@ -36,6 +36,7 @@ import {
   checkEnvConflicts,
 } from "@/lib/api/env";
 import { useProviderActions } from "@/hooks/useProviderActions";
+import { planDuplicateSortOrder } from "@/hooks/useDragSort";
 import { useCopilotVscodeSyncNotifications } from "@/hooks/useCopilotVscodeSyncStatus";
 import { openclawKeys, useOpenClawHealth } from "@/hooks/useOpenClaw";
 import { hermesKeys, useOpenHermesWebUI } from "@/hooks/useHermes";
@@ -220,7 +221,7 @@ const getInitialApp = (): AppId => {
 };
 
 function App() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const { hasUpdate } = useUpdate();
 
@@ -1250,8 +1251,11 @@ function App() {
       }
     }
 
-    const newSortIndex =
-      provider.sortIndex !== undefined ? provider.sortIndex + 1 : undefined;
+    const { newSortIndex, updates: sortUpdates } = planDuplicateSortOrder(
+      provider,
+      providers,
+      i18n.language ?? "",
+    );
 
     const duplicatedProvider: Omit<Provider, "id" | "createdAt"> & {
       providerKey?: string;
@@ -1381,31 +1385,17 @@ function App() {
       duplicatedProvider.addToLive = false;
     }
 
-    if (provider.sortIndex !== undefined) {
-      const updates = Object.values(providers)
-        .filter(
-          (p) =>
-            p.sortIndex !== undefined &&
-            p.sortIndex >= newSortIndex! &&
-            p.id !== provider.id,
-        )
-        .map((p) => ({
-          id: p.id,
-          sortIndex: p.sortIndex! + 1,
-        }));
-
-      if (updates.length > 0) {
-        try {
-          await providersApi.updateSortOrder(updates, activeApp);
-        } catch (error) {
-          console.error("[App] Failed to update sort order", error);
-          toast.error(
-            t("provider.sortUpdateFailed", {
-              defaultValue: "排序更新失败",
-            }),
-          );
-          return; // 如果排序更新失败，不继续添加
-        }
+    if (sortUpdates.length > 0) {
+      try {
+        await providersApi.updateSortOrder(sortUpdates, activeApp);
+      } catch (error) {
+        console.error("[App] Failed to update sort order", error);
+        toast.error(
+          t("provider.sortUpdateFailed", {
+            defaultValue: "排序更新失败",
+          }),
+        );
+        return; // 如果排序更新失败，不继续添加
       }
     }
 
@@ -1455,6 +1445,15 @@ function App() {
 
   // ─── 应用页 ─────────────────────────────────────────────────────────────
 
+  // 应用页 ⋯ →「查看此应用的用量」：带上这个应用的筛选（Claude Desktop 的流量并在 Claude 里）
+  const usageAppOf = (app: AppId): AppTypeFilter | null => {
+    const type = sharedFeatureAppOf(app);
+    return (KNOWN_APP_TYPES as ReadonlyArray<string>).includes(type)
+      ? (type as AppTypeFilter)
+      : null;
+  };
+  const activeUsageApp = usageAppOf(activeApp);
+
   const appPageName =
     currentView === "workspace"
       ? t("appPage.workspace")
@@ -1478,7 +1477,10 @@ function App() {
           selectAppPage("openclawConfig", () => setOpenclawConfigTab(tab));
         }}
         usageActive={isProxyRunning && isCurrentAppTakeoverActive}
-        onOpenUsage={() => openPage("usage")}
+        onOpenUsage={() => {
+          setUsageAppFilter(activeUsageApp ?? "all");
+          openPage("usage");
+        }}
         onOpenAbout={() => openSettings("about")}
         actions={
           <>

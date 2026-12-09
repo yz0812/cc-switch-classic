@@ -81,4 +81,22 @@ describe("Gemini and Antigravity model configuration", () => {
       "custom",
     );
   });
+
+  it("preserves slashes while typing a base URL character by character", () => {
+    const { result } = renderHook(() =>
+      useGeminiConfigState({ preferConfigModel: true }),
+    );
+    const fullUrl = "https://api.example.com/v1/";
+    for (const ch of fullUrl) {
+      act(() =>
+        result.current.handleGeminiBaseUrlChange(
+          result.current.geminiBaseUrl + ch,
+        ),
+      );
+    }
+    expect(result.current.geminiBaseUrl).toBe(fullUrl);
+    expect(result.current.geminiEnv).toContain(
+      `GOOGLE_GEMINI_BASE_URL=${fullUrl}`,
+    );
+  });
 });

@@ -4,7 +4,7 @@ agy（应用标识）独立于 Gemini CLI（编程工具），复用供应商、
 
 ## 供应商卡片与原生启动
 
-供应商卡片用于“打开终端”，每张卡只影响它启动的会话。模型和其他配置不写入用户的真实全局 settings.json（原生设置文件）。直接运行原生命令仍按原生登录与模型选择工作。
+启用直连供应商卡会更新桌面版与 CLI 共用的 `~/.gemini/config/config.json`。第三方卡写入网关和模型，启用 Google Official 卡会清除网关并恢复 Google 登录。桌面版重启后读取配置。在设置中隐藏 Antigravity 仅影响入口可见性。“打开终端”另有按会话配置的启动路径。
 
 - 官方卡通过 agy --model（指定模型启动参数）传入显示名；未指定时直接运行原生命令。官方身份根据明确分类或预设标识判断，不能因为名称包含厂商名就删除密钥。
 - 第三方密钥卡使用 agy --gemini_dir（私有配置根目录参数）启动。目录由供应商标识安全派生。直连卡将密钥和地址写入受限的私有 `config/config.json`，并清理子进程继承的旧网关和 Gemini 变量。路由与聚合通过子进程环境传递会话令牌和本地代理地址。
@@ -72,8 +72,8 @@ Skills 复用既有 SSOT、下载、链接/复制和备份机制，新增独立�
 
 统一入口是 `ccswitch://v1/import`，agy 使用独立的 `app=agy` / `apps=agy`：
 
-- **供应商**：`resource=provider&app=agy`，支持 `name`、`apiKey`、`endpoint`、`model`、`config` 与 `apiFormat=gemini_native`。不支持 OpenAI/Anthropic 协议。确认框关闭「导入后立即切换」时只保存数据库，不创建原生配置；开启时仍按当前供应商服务的生命周期处理，不能写入真实原生登录配置。带 Key 的供应商导入后经卡片「打开终端」使用。
-- **内联配置**：`config` 是 Base64 编码 JSON，可用上文 CCS 的 `{env, config:{model:{name}}}` 结构，或扁平 `GEMINI_API_KEY`、`GOOGLE_GEMINI_BASE_URL`（兼容 `GEMINI_BASE_URL`）、`GEMINI_MODEL`。模型优先级为 URL 的 `model` > `config.model.name` > `GEMINI_MODEL`。只提取密钥、地址、模型，其他环境变量与原生选项不导入；预览中的密钥打码。远程 `configUrl` 仍不支持。
+- **供应商**：`resource=provider&app=agy`，支持 `name`、`apiKey`、`endpoint`、`model`、`config` 与 `apiFormat`（`gemini_native`、`openai_chat`；后者必须带地址）。不支持 Anthropic 协议。确认框关闭「导入后立即切换」时只保存数据库，不创建原生配置；开启时走正常供应商切换。带 Key 的供应商导入后经卡片「打开终端」使用。
+- **内联配置**：`config` 是 Base64 编码 JSON，可用上文 CCS 的 `{env, config:{model:{name}}}` 结构，或扁平 `GEMINI_API_KEY`、`GOOGLE_GEMINI_BASE_URL`（兼容 `GEMINI_BASE_URL`）、`GEMINI_MODEL`。模型优先级为 URL 的 `model` > `gateway.defaultModel` / 第一个模型 > `config.model.name` > `GEMINI_MODEL`。另收 `gateway` 里的模型表（`models`、`defaultModel`，`modelOptions` 里的显示名、上下文、输出上限、思考等级、图片输入，见 `agy_model_table`）；Gemini 4 四个型号没写的选项自动补，数据和预设是同一份。协议只看 `apiFormat`，其他环境变量与原生选项不导入；预览中的密钥打码。远程 `configUrl` 仍不支持。
 - **MCP**：`resource=mcp&apps=agy`；`apps=agy,codex` 可同时指定多个应用。`config` 为 Base64 编码的 `{"mcpServers":{...}}`。同 ID 已存在时保留数据库中的服务器定义，仅合并应用开关，再走统一 MCP 同步；agy 不支持的 SSE 会报告导入失败。
 - **Prompt**：`resource=prompt&app=agy`，`content` 为 Base64 Markdown，确认后保存到 agy 提示词列表；启用时使用既有 Prompt 路径解析和写入逻辑。
 - **Skills**：`resource=skill&repo=owner/name&branch=main` 只添加所有应用共享的技能仓库，不下载或安装技能，也不会因附带 `app=agy` 自动启用。随后在 Skills 页面选择技能并为 agy 启用。

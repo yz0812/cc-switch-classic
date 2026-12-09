@@ -77,6 +77,10 @@ fn data_models(data: Vec<ModelEntry>, include_non_chat_models: bool) -> Vec<Fetc
 
 /// `models[]` 条目对应的模型 id：`slug` 优先，回退 OpenAI 风格的 `id`；
 /// 非数组、非对象、非字符串或空串一律跳过，绝不报错。
+///
+/// 两者都没有时看 `name`：Google 写成 `models/<id>`，去掉前缀即可。New API 的
+/// `/v1beta/models` 直接写 `<id>`、不带前缀，只有按 Gemini 协议取列表时
+/// （`gemini_protocol`）才认，其他目录里的 `name` 可能只是显示名。
 fn catalog_model_ids(models: Option<serde_json::Value>, gemini_catalog: bool) -> Vec<String> {
     let Some(serde_json::Value::Array(entries)) = models else {
         return Vec::new();
@@ -97,6 +101,24 @@ fn catalog_model_ids(models: Option<serde_json::Value>, gemini_catalog: bool) ->
         })
         .map(str::to_string)
         .collect()
+}
+
+/// 解析成功的响应转成选择器条目（按 id 排序）；有 `data` 用 `data`，否则看 `models`。
+fn models_from_response(
+    resp: ModelsResponse,
+    api_format: Option<&str>,
+    include_non_chat_models: bool,
+) -> Vec<FetchedModel> {
+    let mut models: Vec<FetchedModel> = if let Some(data) = resp.data {
+        data_models(data, include_non_chat_models)
+    } else {
+        catalog_model_ids(resp.models, api_format == Some("google-generative-ai"))
+            .into_iter()
+            .map(|id| FetchedModel { id, owned_by: None })
+            .collect()
+    };
+    models.sort_by(|a, b| a.id.cmp(&b.id));
+    models
 }
 
 const FETCH_TIMEOUT_SECS: u64 = 15;
@@ -184,17 +206,11 @@ pub async fn fetch_models(
                 .await
                 .map_err(|e| format!("Failed to parse response: {e}"))?;
 
-            let mut models: Vec<FetchedModel> = if let Some(data) = resp.data {
-                data_models(data, include_non_chat_models)
-            } else {
-                catalog_model_ids(resp.models, api_format == Some("google-generative-ai"))
-                    .into_iter()
-                    .map(|id| FetchedModel { id, owned_by: None })
-                    .collect()
-            };
-
-            models.sort_by(|a, b| a.id.cmp(&b.id));
-            return Ok(models);
+            return Ok(models_from_response(
+                resp,
+                api_format,
+                include_non_chat_models,
+            ));
         }
 
         if status == StatusCode::NOT_FOUND || status == StatusCode::METHOD_NOT_ALLOWED {
@@ -259,6 +275,13 @@ fn build_model_fetch_headers(
             ),
         };
         headers.insert(name, value);
+    }
+    // Anthropic 的 /v1/models 缺版本头会直接 400（#3738）
+    if api_format == Some("anthropic-messages") {
+        headers.insert(
+            HeaderName::from_static("anthropic-version"),
+            HeaderValue::from_static("2023-06-01"),
+        );
     }
 
     if let Some(user_agent) = user_agent {
@@ -416,6 +439,7 @@ mod tests {
             build_model_fetch_headers("anthropic-key", Some("anthropic-messages"), None, None)
                 .unwrap();
         assert_eq!(anthropic["x-api-key"], "anthropic-key");
+        assert_eq!(anthropic["anthropic-version"], "2023-06-01");
         assert!(!anthropic.contains_key(AUTHORIZATION));
 
         let google =
@@ -842,6 +866,27 @@ mod tests {
             ["gemini-4-carbon", "gemini-native"]
         );
         assert_eq!(catalog_model_ids(Some(response), false), ["gemini-native"]);
+    }
+
+    #[test]
+    fn gemini_protocol_accepts_new_api_names_without_models_prefix() {
+        // New API 的 GET /v1beta/models：name 不带 models/ 前缀，其余字段多为 null
+        let json = r#"{"models": [
+            {"name": "gemini-b", "baseModelId": null, "displayName": "gemini-b",
+             "supportedGenerationMethods": null},
+            {"name": "models/gemini-a", "displayName": "Gemini A"},
+            {"name": "models/"}, {"name": ""}, {"name": null}
+        ], "nextPageToken": null}"#;
+        let ids = |api_format| {
+            let resp: ModelsResponse = serde_json::from_str(json).unwrap();
+            models_from_response(resp, api_format, false)
+                .into_iter()
+                .map(|m| m.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(Some("google-generative-ai")), ["gemini-a", "gemini-b"]);
+        // 其他协议不变：没有前缀的 name 可能只是显示名
+        assert_eq!(ids(None), ["gemini-a"]);
     }
 
     #[test]

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// CLASSIC_VERSION 必须与 src/lib/classicVersion.ts 同值 bump——v1.1.1 只改了 TS 侧，
 /// 更新判定滞留 1.1.0 造成全量用户更新提示死循环；测试模块有守卫单测拦不同步。
 pub(crate) const CLASSIC_REPO: &str = "yz0812/cc-switch-classic";
-pub(crate) const CLASSIC_VERSION: &str = "1.4.0";
+pub(crate) const CLASSIC_VERSION: &str = "1.5.0";
 use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::LazyLock;
@@ -1205,11 +1205,18 @@ pub(crate) fn tool_runs_in_wsl(tool: &str) -> bool {
 
 #[cfg(target_os = "windows")]
 pub(super) fn wsl_distro_for_tool(tool: &str) -> Option<String> {
-    let app = known_tool(tool)?
-        .id
-        .parse::<crate::app_config::AppType>()
-        .ok()?;
-    let override_dir = crate::settings::get_override_dir(&app)?;
+    let override_dir = match known_tool(tool)?.id {
+        "qoder" => {
+            crate::settings::get_qoder_override_dir(crate::qoder_config::QoderEdition::Global)?
+        }
+        "qodercn" => {
+            crate::settings::get_qoder_override_dir(crate::qoder_config::QoderEdition::Cn)?
+        }
+        id => {
+            let app = id.parse::<crate::app_config::AppType>().ok()?;
+            crate::settings::get_override_dir(&app)?
+        }
+    };
 
     wsl_distro_from_path(&override_dir)
 }
