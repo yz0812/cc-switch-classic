@@ -1,0 +1,33 @@
+{
+  "version": "1.6.0",
+  "items": [
+    {
+      "type": "new",
+      "zh": "在应用管理中切换 WorkBuddy 国内版和国际版。",
+      "zh-TW": "在應用程式管理中切換 WorkBuddy 國內版與國際版。",
+      "en": "Switch between WorkBuddy China and Global in Apps.",
+      "ja": "アプリ管理で WorkBuddy の中国版と国際版を切り替えられます。"
+    },
+    {
+      "type": "new",
+      "zh": "受支持的官方账号在供应商列表中独立成卡。",
+      "zh-TW": "支援的官方帳號在供應商清單中各自顯示為卡片。",
+      "en": "Supported official accounts appear as individual provider cards.",
+      "ja": "対応する公式アカウントが個別のプロバイダーカードとして表示されます。"
+    },
+    {
+      "type": "improve",
+      "zh": "额度条可对照已用比例和周期已过时间。",
+      "zh-TW": "額度列可對照已用比例和週期已過時間。",
+      "en": "Quota bars compare usage with elapsed time in the quota period.",
+      "ja": "クォータバーで使用率と期間の経過率を比較できます。"
+    },
+    {
+      "type": "new",
+      "zh": "会话大纲支持只看章节并跳转。",
+      "zh-TW": "會話大綱支援只看章節並跳轉。",
+      "en": "Show only chapters in the session outline and jump to any chapter.",
+      "ja": "会話の目次をチャプターだけに絞り、目的の箇所へ移動できます。"
+    }
+  ]
+}

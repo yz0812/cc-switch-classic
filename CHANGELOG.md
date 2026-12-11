@@ -5,6 +5,15 @@ All notable changes to CC Switch will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Classic（经典版）1.6.0 — 2026-12-11
+
+- 同步官方主线至 `deb12b5c`，内核从 4.0.51 升至 4.0.52，包含正式版标签之后的官方账号卡片和会话大纲改动。
+- WorkBuddy 支持在应用管理切换国内版和国际版。配置、账号与额度随所选版本切换，会话和用量读取两版历史。
+- 支持的官方账号在供应商列表中独立成卡。经典版预设网格可打开认证中心，返回后继续编辑原草稿。
+- 横排额度显示用量进度徽章，展开额度条可对照周期已过时间。会话大纲可以只看章节，并直接跳到对应内容。
+- 修复删除 Antigravity 聚合卡片时卡住、Windows 上 Antigravity 无法加载部分同步技能，以及 WorkBuddy 5.13 登录目录变更导致的切号问题。
+- Claude 与 Claude Desktop 的深链接支持指定 Fable 模型。Codex 聚合可使用符合条件的官方子代理模型。
+
 ## Classic（经典版）1.5.0 — 2026-12-09
 
 - 同步官方 main 至 `4dc4bdc6`（内核版本 4.0.51），包含 v4.0.51 标签之后的改动。
