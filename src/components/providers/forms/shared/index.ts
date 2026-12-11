@@ -13,4 +13,3 @@ export {
   useClaudeOfficialAddBlockedByWsl,
   useOfficialAccountAddStep,
 } from "./OfficialAccountManaged";
-export { officialAuthTargetForPreset } from "@/lib/authBinding";
