@@ -47,6 +47,11 @@ import {
 } from "@/hooks/useAppDisplayOrder";
 import { useSettings } from "@/hooks/useSettings";
 import { qoderEdition, qoderToolId, type QoderEdition } from "@/config/qoder";
+import {
+  workbuddyAppName,
+  workbuddyEdition,
+  type WorkBuddyEdition,
+} from "@/config/workbuddy";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { isUpdateAvailable } from "@/lib/version";
 import { cn } from "@/lib/utils";
@@ -214,16 +219,56 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
       />
     </div>
   );
+  const wbEdition = workbuddyEdition(settings, i18n.language);
+  const [savingWorkBuddyEdition, setSavingWorkBuddyEdition] = useState(false);
+  const changeWorkBuddyEdition = async (next: WorkBuddyEdition) => {
+    if (!settings || savingWorkBuddyEdition || next === wbEdition) return;
+    const previous = settings.workbuddyEdition;
+    setSavingWorkBuddyEdition(true);
+    updateSettings({ workbuddyEdition: next });
+    try {
+      await autoSaveSettings({ workbuddyEdition: next });
+    } catch {
+      updateSettings({ workbuddyEdition: previous });
+    } finally {
+      setSavingWorkBuddyEdition(false);
+    }
+  };
+  const workbuddyEditionSubRow = (
+    <div className="ms-9 mt-2">
+      <SegmentedControl
+        size="sm"
+        aria-label={t("workbuddy.edition")}
+        className="w-[260px] max-w-full [&>button]:flex-1"
+        value={wbEdition}
+        onValueChange={(next) => void changeWorkBuddyEdition(next)}
+        items={(["global", "cn"] as const).map((value) => ({
+          value,
+          label: t(
+            value === "cn"
+              ? "workbuddy.chinaEdition"
+              : "workbuddy.globalEdition",
+          ),
+          disabled: !settings || savingWorkBuddyEdition,
+        }))}
+      />
+    </div>
+  );
   const { data: desktopStatus } = useQuery({
     queryKey: CLAUDE_DESKTOP_STATUS_QUERY_KEY,
     queryFn: () => providersApi.getClaudeDesktopStatus(),
     staleTime: 30_000,
   });
+  const workbuddyStatusEnabled = Boolean(settings) && !savingWorkBuddyEdition;
   const { data: workbuddyStatus } = useQuery({
-    queryKey: ["config-status", "workbuddy"],
+    queryKey: ["config-status", "workbuddy", wbEdition],
     queryFn: () => getDesktopAppStatus("workbuddy"),
+    enabled: workbuddyStatusEnabled,
     staleTime: 30_000,
   });
+  const activeWorkbuddyStatus = workbuddyStatusEnabled
+    ? workbuddyStatus
+    : undefined;
   const { data: zcodeStatus } = useQuery({
     queryKey: ["config-status", "zcode"],
     queryFn: () => getDesktopAppStatus("zcode"),
@@ -241,7 +286,7 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
 
   // 与侧栏、应用配置共用探测结果及冷启动缓存，避免查询尚未完成时顺序不同。
   const { orderedApps, installedApps, notInstalledApps, hasInstalledGrouping } =
-    useAppDisplayOrder(settings, i18n.language);
+    useAppDisplayOrder(settings, i18n.language, { workbuddyStatusEnabled });
   // 拖动仍更新完整的基准顺序，分组只影响展示。
   const appOrder = orderAppIds(settings?.appOrder);
   const toRow = (app: AppId): Row =>
@@ -513,16 +558,28 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
     </div>
   );
 
+  // 没接入时：应用在本机写「未接入」，应用和配置文件都没找到写「未检测到」，免得被当成检测到了
+  const notConnectedLabel = (section: RowSection["key"]) =>
+    t(
+      section === "notInstalled"
+        ? "appsPage.notDetected"
+        : "appsPage.desktopNotConnected",
+    );
+
   const renderRow = (row: Row, section: RowSection["key"]) =>
     row.kind === "desktop" ? (
       <DesktopCard
         status={desktopStatus}
+        disconnectedLabel={notConnectedLabel(section)}
         visibility={visibilitySwitch("claude-desktop")}
       />
     ) : row.kind === "workbuddy" ? (
       <SimpleAppCard
         app="workbuddy"
-        connected={workbuddyStatus?.connected}
+        connected={activeWorkbuddyStatus?.connected}
+        name={workbuddyAppName(wbEdition)}
+        disconnectedLabel={notConnectedLabel(section)}
+        subRow={workbuddyEditionSubRow}
         helpKey="appsPage.workbuddyHelp"
         visibility={visibilitySwitch("workbuddy")}
       />
@@ -530,6 +587,7 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
       <SimpleAppCard
         app="zcode"
         connected={zcodeStatus?.connected}
+        disconnectedLabel={notConnectedLabel(section)}
         helpKey="appsPage.zcodeHelp"
         visibility={visibilitySwitch("zcode")}
       />
@@ -717,11 +775,13 @@ export function AppsPage({ embedded = false }: AppsPageProps = {}) {
 
 function DesktopCard({
   status,
+  disconnectedLabel,
   visibility,
 }: {
   status:
     | Awaited<ReturnType<typeof providersApi.getClaudeDesktopStatus>>
     | undefined;
+  disconnectedLabel: string;
   visibility: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -730,7 +790,7 @@ function DesktopCard({
       ? t("appsPage.desktopUnsupported")
       : status?.configured
         ? t("appsPage.desktopConnected")
-        : t("appsPage.desktopNotConnected");
+        : disconnectedLabel;
   return (
     <div data-tool-row="claude-desktop" className={CARD_CLASS}>
       <div className="flex items-start justify-between gap-3">
@@ -767,13 +827,19 @@ function DesktopCard({
 function SimpleAppCard({
   app,
   connected,
+  name = APP_DISPLAY_NAME[app],
+  disconnectedLabel,
   helpKey,
   visibility,
+  subRow,
 }: {
   app: AppId;
   connected: boolean | undefined;
+  name?: string;
+  disconnectedLabel: string;
   helpKey: string;
   visibility: React.ReactNode;
+  subRow?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -783,7 +849,7 @@ function SimpleAppCard({
           <AppGlyph app={app} size={20} badgeClassName="bg-subtle" />
           <div className="min-w-0">
             <div className="truncate text-body font-medium text-fg-1">
-              <span>{APP_DISPLAY_NAME[app]}</span>
+              <span>{name}</span>
             </div>
           </div>
         </div>
@@ -798,12 +864,11 @@ function SimpleAppCard({
               : "bg-subtle text-fg-2",
           )}
         >
-          {connected
-            ? t("appsPage.desktopConnected")
-            : t("appsPage.desktopNotConnected")}
+          {connected ? t("appsPage.desktopConnected") : disconnectedLabel}
         </span>
-        <HelpTip title={APP_DISPLAY_NAME[app]}>{t(helpKey)}</HelpTip>
+        <HelpTip title={name}>{t(helpKey)}</HelpTip>
       </div>
+      {subRow}
     </div>
   );
 }

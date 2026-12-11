@@ -65,6 +65,8 @@ export function AddProviderDialog({
   const showUniversalTab =
     appId === "claude" || appId === "codex" || appId === "gemini";
   const [manageUniversalOpen, setManageUniversalOpen] = useState(false);
+  const [authSettingsTarget, setAuthSettingsTarget] =
+    useState<AuthCenterTarget | null>(null);
   const [universalFormOpen, setUniversalFormOpen] = useState(false);
   const [selectedUniversalPreset, setSelectedUniversalPreset] =
     useState<UniversalProviderPreset | null>(null);
@@ -120,8 +122,6 @@ export function AddProviderDialog({
     },
     [formSessionToken],
   );
-  const [authSettingsTarget, setAuthSettingsTarget] =
-    useState<AuthCenterTarget | null>(null);
 
   useEffect(() => {
     setAuthSettingsTarget(null);
@@ -201,6 +201,10 @@ export function AddProviderDialog({
     onOpenChange(false);
   }, [onOpenChange, formSessionToken]);
 
+  const addPresetContext = useMemo(
+    () => ({ appId, openAuthCenter: setAuthSettingsTarget }),
+    [appId],
+  );
   const handlePanelClose = useCallback(() => {
     if (authSettingsTarget) {
       setAuthSettingsTarget(null);
@@ -500,32 +504,33 @@ export function AddProviderDialog({
 
   const waitingForClaudeBase = appId === "claude" && !claudeBaseLoaded;
 
-  const footer = !accountLogin ? (
-    <>
-      <Button
-        type="button"
-        variant="neutral"
-        size="regular"
-        onClick={closeDialog}
-      >
-        {t("common.cancel")}
-      </Button>
-      <Button
-        type="submit"
-        form="provider-form"
-        variant="solid"
-        size="regular"
-        disabled={waitingForClaudeBase || isFormSubmitting || !isFormReady}
-      >
-        {isFormSubmitting ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Plus className="h-4 w-4" />
-        )}
-        {t("common.add")}
-      </Button>
-    </>
-  ) : null;
+  const footer =
+    !accountLogin && !authSettingsTarget ? (
+      <>
+        <Button
+          type="button"
+          variant="neutral"
+          size="regular"
+          onClick={closeDialog}
+        >
+          {t("common.cancel")}
+        </Button>
+        <Button
+          type="submit"
+          form="provider-form"
+          variant="solid"
+          size="regular"
+          disabled={waitingForClaudeBase || isFormSubmitting || !isFormReady}
+        >
+          {isFormSubmitting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Plus className="h-4 w-4" />
+          )}
+          {t("common.add")}
+        </Button>
+      </>
+    ) : null;
 
   const form = (
     <ProviderForm
@@ -562,6 +567,7 @@ export function AddProviderDialog({
   return (
     <FullScreenPanel
       isOpen={open}
+      inactive={authSettingsTarget !== null}
       trackUnsavedChanges={!accountLogin}
       title={t("provider.addNewProvider")}
       subtitle={
@@ -582,7 +588,7 @@ export function AddProviderDialog({
           {t("common.loading")}
         </div>
       ) : (
-        <AddProviderPresetContext.Provider value={appId}>
+        <AddProviderPresetContext.Provider value={addPresetContext}>
           {form}
         </AddProviderPresetContext.Provider>
       )}

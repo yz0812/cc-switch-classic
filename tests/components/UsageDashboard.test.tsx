@@ -9,6 +9,7 @@ import {
   resetUsageSyncClockForTests,
 } from "@/components/usage/UsageDashboard";
 import { APP_IDS } from "@/config/appSpecs";
+import { writeInstalledAppsCache } from "@/hooks/useAppDisplayOrder";
 import type { AppId } from "@/lib/api/types";
 import type { VisibleApps } from "@/types";
 import { KNOWN_APP_TYPES, type UsageRangeSelection } from "@/types/usage";
@@ -168,6 +169,7 @@ const renderDashboard = (props: ComponentProps<typeof UsageDashboard> = {}) => {
 describe("UsageDashboard", () => {
   beforeEach(() => {
     resetUsageSyncClockForTests();
+    writeInstalledAppsCache({});
     useProviderStatsMock.mockReset();
     useModelStatsMock.mockReset();
     useSummaryByAppMock.mockReset();
@@ -544,6 +546,17 @@ describe("UsageDashboard", () => {
     expect(
       screen.getByRole("button", { name: "Claude Code", pressed: true }),
     ).toBeInTheDocument();
+  });
+
+  it("uses installed-first app ordering within the Classic usage filters", async () => {
+    writeInstalledAppsCache(
+      Object.fromEntries(APP_IDS.map((app) => [app, app === "codex"])),
+    );
+    setSettings({ visibleApps: onlyVisibleApps("claude", "codex", "agy") });
+    renderDashboard();
+    await waitFor(() =>
+      expect(appFilterNames()).toEqual(["Codex", "Claude Code", "Antigravity"]),
+    );
   });
 
   it("renders only the All chip when no usage apps are visible", async () => {

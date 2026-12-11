@@ -16,6 +16,9 @@ import {
   type QuotaTone,
 } from "./quotaRules";
 import { QuotaBreakdownChevron, QuotaBreakdownRow } from "./QuotaBreakdown";
+import { QuotaMeter } from "./QuotaMeter";
+import { QuotaPaceBadge } from "./QuotaPaceBadge";
+import { formatQuotaPaceHint, quotaLinePace } from "./quotaPace";
 
 /** 沿用 v3 的绿 / 橙 / 红：全灰时几档额度看不出差别（用户反馈） */
 export const TONE_TEXT: Record<QuotaTone, string> = {
@@ -209,7 +212,14 @@ export function QuotaLines({
   if (selected.length === 0) return null;
 
   const title = [
-    ...lines.map((line) => lineHint(t, line, now)),
+    ...lines.map((line) =>
+      [
+        lineHint(t, line, now),
+        formatQuotaPaceHint(t, quotaLinePace(line, { now, queriedAt })),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ),
     queriedAt
       ? t("quota.updatedAt", { time: formatRelativeTime(queriedAt, now, t) })
       : null,
@@ -218,7 +228,8 @@ export function QuotaLines({
     .join("\n");
   const busy = loading || spinning;
   const badges = selected.map((line) => {
-    const content = <QuotaBadge line={line} now={now} />;
+    const pace = quotaLinePace(line, { now, queriedAt });
+    const content = <QuotaBadge line={line} now={now} pace={pace} />;
     return line.breakdown && !breakdown ? (
       <QuotaBreakdownRow
         key={line.key}
@@ -234,7 +245,9 @@ export function QuotaLines({
       <span
         key={line.key}
         className="max-w-full"
-        title={lineHint(t, line, now)}
+        title={[lineHint(t, line, now), formatQuotaPaceHint(t, pace)]
+          .filter(Boolean)
+          .join(" · ")}
       >
         {content}
       </span>
@@ -316,7 +329,15 @@ export function QuotaLines({
 }
 
 /** 档名与数字复用第四版额度行，保留剩余/已用语义及新增数据。 */
-function QuotaBadge({ line, now }: { line: QuotaLine; now: number }) {
+function QuotaBadge({
+  line,
+  now,
+  pace,
+}: {
+  line: QuotaLine;
+  now: number;
+  pace: ReturnType<typeof quotaLinePace>;
+}) {
   const value = line.label && line.value ? line.value : line.text;
   return (
     <span
@@ -352,6 +373,7 @@ function QuotaBadge({ line, now }: { line: QuotaLine; now: number }) {
           )}
         />
       </span>
+      <QuotaPaceBadge pace={pace} />
       <ResetSlot countdown={countdownStr(line.resetsAt, now)} />
     </span>
   );
@@ -423,6 +445,10 @@ export function QuotaBars({
       <div className="flex flex-col gap-2">
         {rows.map(({ label, line, note }) => {
           const width = barPercent(line);
+          const pace = quotaLinePace(line, { now, queriedAt });
+          const paceHint = formatQuotaPaceHint(t, pace);
+          const rowTitle =
+            [line.detail, paceHint].filter(Boolean).join(" · ") || undefined;
           // 展开时地方够，重置时间直接写在数值后面（卡片上跟在各徽章后面）
           const trailing = [resetText(t, line, now), note]
             .filter(Boolean)
@@ -438,22 +464,16 @@ export function QuotaBars({
                   {line.breakdown && <QuotaBreakdownChevron />}
                 </span>
               ) : (
-                <span
-                  role="meter"
-                  aria-label={`${label}: ${line.value ?? line.text}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(width)}
-                  className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"
-                >
-                  <span
-                    className={cn(
-                      "absolute inset-y-0 start-0 rounded-full",
-                      TONE_FILL[line.tone],
-                    )}
-                    style={{ width: `${width}%` }}
-                  />
-                </span>
+                <QuotaMeter
+                  percent={width}
+                  fillClassName={TONE_FILL[line.tone]}
+                  className="min-w-0 flex-1"
+                  trackClassName="h-2 bg-gray-100 dark:bg-gray-800"
+                  pace={pace}
+                  display={line.display ?? "left"}
+                  tone={line.tone}
+                  ariaLabel={`${label}: ${line.value ?? line.text}`}
+                />
               )}
               <span className="shrink-0 text-end font-semibold tabular-nums whitespace-nowrap text-fg-1">
                 <TonedText
@@ -477,7 +497,7 @@ export function QuotaBars({
               {cells}
             </QuotaBreakdownRow>
           ) : (
-            <div key={line.key} className={BAR_ROW_CLASS} title={line.detail}>
+            <div key={line.key} className={BAR_ROW_CLASS} title={rowTitle}>
               {cells}
             </div>
           );

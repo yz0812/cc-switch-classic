@@ -66,7 +66,9 @@ function setup(props: Partial<ProviderFormProps> = {}, inAddDialog = false) {
   const onManageAuthAccounts = vi.fn();
   render(
     <QueryClientProvider client={createTestQueryClient()}>
-      <AddProviderPresetContext.Provider value={inAddDialog ? "qoder" : null}>
+      <AddProviderPresetContext.Provider
+        value={inAddDialog ? { appId: "qoder", openAuthCenter: vi.fn() } : null}
+      >
         <QoderProviderForm
           appId="qoder"
           submitLabel="Save"

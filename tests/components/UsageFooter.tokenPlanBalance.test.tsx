@@ -7,7 +7,11 @@ import { usageKeys } from "@/lib/query/usage";
 import type { Provider, UsageResult } from "@/types";
 import { createTestQueryClient } from "../utils/testQueryClient";
 
-function renderFooter(result: UsageResult, inline = false) {
+function renderFooter(
+  result: UsageResult,
+  inline = false,
+  appId: "claude" | "grokbuild" = "claude",
+) {
   const provider: Provider = {
     id: "zhipu",
     name: "Zhipu GLM",
@@ -24,13 +28,13 @@ function renderFooter(result: UsageResult, inline = false) {
     },
   };
   const queryClient = createTestQueryClient();
-  queryClient.setQueryData(usageKeys.script(provider.id, "claude"), result);
+  queryClient.setQueryData(usageKeys.script(provider.id, appId), result);
   return render(
     <QueryClientProvider client={queryClient}>
       <UsageFooter
         provider={provider}
         providerId={provider.id}
-        appId="claude"
+        appId={appId}
         usageEnabled={true}
         inline={inline}
       />
@@ -106,5 +110,30 @@ describe("UsageFooter token plan", () => {
     expect(
       screen.getByRole("button", { name: "usage.refreshUsage" }),
     ).toBeInTheDocument();
+  });
+  it("shows confirmed Token Plan windows in Grok Build and skips inferred ones", () => {
+    const reset = new Date(Date.now() + 4 * 3600_000).toISOString();
+    const { container } = renderFooter(
+      {
+        success: true,
+        data: [
+          { planName: "five_hour", used: 50, unit: "%", extra: reset },
+          {
+            planName: "weekly_limit",
+            used: 60,
+            unit: "%",
+            extra: reset,
+            paceWindow: "unknown",
+          },
+        ],
+      },
+      false,
+      "grokbuild",
+    );
+    expect(container.querySelectorAll("[data-pace-marker]")).toHaveLength(1);
+    expect(container.querySelector("[data-pace-marker]")).toHaveAttribute(
+      "data-pace-marker",
+      "fast",
+    );
   });
 });

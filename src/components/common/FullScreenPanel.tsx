@@ -6,7 +6,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { HoverTip } from "@/components/ui/hover-tip";
 import { AppPageHeader } from "@/components/shell/AppPageHeader";
-import { isTextEditableTarget } from "@/utils/domUtils";
+import {
+  FULL_SCREEN_PANEL_ATTRIBUTE,
+  isTextEditableTarget,
+} from "@/utils/domUtils";
 import { useUnsavedChangesTracker } from "@/lib/unsavedChanges";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +32,8 @@ interface FullScreenPanelProps {
    * 通过 `cn`(twMerge) 合并，传入如 `pt-3` 只覆盖顶部内边距，其余保持默认。
    */
   contentClassName?: string;
+  /** 上方叠有面板时保留这一层的内容和草稿，暂停交互。 */
+  inactive?: boolean;
   /**
    * 编辑表单：用户改过内容后，从侧栏、托盘、⌘, 离开当前页前会先确认。
    * 只给编辑页打开；授权中心、测速这类页面不需要。
@@ -80,6 +85,7 @@ export const FullScreenPanel: React.FC<FullScreenPanelProps> = ({
   children,
   footer,
   contentClassName,
+  inactive = false,
   motionPreset = "none",
   trackUnsavedChanges = false,
 }) => {
@@ -152,6 +158,8 @@ export const FullScreenPanel: React.FC<FullScreenPanelProps> = ({
     <AnimatePresence>
       {isOpen && (
         <motion.div
+          {...{ [FULL_SCREEN_PANEL_ATTRIBUTE]: "" }}
+          {...(inactive ? { inert: "", "aria-hidden": true } : {})}
           initial={
             disableMotion
               ? false

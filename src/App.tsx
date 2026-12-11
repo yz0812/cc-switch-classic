@@ -514,6 +514,7 @@ function App() {
 
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
+    let unsubscribeCards: (() => void) | undefined;
     let active = true;
 
     const setupListener = async () => {
@@ -554,20 +555,36 @@ function App() {
             });
           },
         );
-        if (!active) {
-          off();
-          return;
-        }
-        unsubscribe = off;
+        if (active) unsubscribe = off;
+        else off();
       } catch (error) {
         console.error("[App] Failed to subscribe provider switch event", error);
       }
     };
 
+    const setupOfficialCardsListener = async () => {
+      try {
+        const off = await providersApi.onOfficialCardsUpdated?.(
+          async ({ appType }) => {
+            await queryClient.invalidateQueries({
+              queryKey: ["providers", appType],
+              refetchType: "all",
+            });
+          },
+        );
+        if (active) unsubscribeCards = off;
+        else off?.();
+      } catch (error) {
+        console.error("[App] Failed to subscribe official card updates", error);
+      }
+    };
+
     void setupListener();
+    void setupOfficialCardsListener();
     return () => {
       active = false;
       unsubscribe?.();
+      unsubscribeCards?.();
     };
   }, [queryClient]);
 

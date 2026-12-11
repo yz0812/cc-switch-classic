@@ -103,6 +103,11 @@ pub struct PanelTexts {
     pub duration_sep: &'static str,
     /// 可用的额度重置次数：`{count}`
     pub reset_credits: &'static str,
+    /// 额度时间进度对比提示：`{elapsed}` 时间已过百分比，`{diff}` 差值百分点
+    pub pace_behind: &'static str,
+    pub pace_ahead: &'static str,
+    pub pace_fast: &'static str,
+    pub pace_on_pace: &'static str,
 }
 
 impl PanelTexts {
@@ -126,6 +131,10 @@ impl PanelTexts {
                 duration_minutes: "{n}m",
                 duration_sep: " ",
                 reset_credits: "{count} resets available",
+                pace_behind: "{elapsed}% elapsed ({diff}% under pace)",
+                pace_ahead: "{elapsed}% elapsed ({diff}% over pace)",
+                pace_fast: "{elapsed}% elapsed ({diff}% over pace, rapid)",
+                pace_on_pace: "{elapsed}% elapsed (on pace)",
             },
             "ja" => Self {
                 switch_provider: "プロバイダーを切り替え",
@@ -145,6 +154,10 @@ impl PanelTexts {
                 duration_minutes: "{n}分",
                 duration_sep: "",
                 reset_credits: "リセット可能 {count} 回",
+                pace_behind: "時間経過 {elapsed}%（ペースより {diff}% 余裕）",
+                pace_ahead: "時間経過 {elapsed}%（ペースより {diff}% 超過）",
+                pace_fast: "時間経過 {elapsed}%（ペースより {diff}% 超過・急消費）",
+                pace_on_pace: "時間経過 {elapsed}%（ペース通り）",
             },
             "zh-TW" => Self {
                 switch_provider: "切換供應商",
@@ -164,6 +177,10 @@ impl PanelTexts {
                 duration_minutes: "{n}分",
                 duration_sep: "",
                 reset_credits: "可重置 {count} 次",
+                pace_behind: "時間進度 {elapsed}%（低於進度 {diff}%）",
+                pace_ahead: "時間進度 {elapsed}%（超出進度 {diff}%）",
+                pace_fast: "時間進度 {elapsed}%（超出進度 {diff}%，消耗極快）",
+                pace_on_pace: "時間進度 {elapsed}%（與進度持平）",
             },
             _ => Self {
                 switch_provider: "切换供应商",
@@ -183,6 +200,10 @@ impl PanelTexts {
                 duration_minutes: "{n}分",
                 duration_sep: "",
                 reset_credits: "可重置 {count} 次",
+                pace_behind: "时间进度 {elapsed}%（低于进度 {diff}%）",
+                pace_ahead: "时间进度 {elapsed}%（超出进度 {diff}%）",
+                pace_fast: "时间进度 {elapsed}%（超出进度 {diff}%，消耗极快）",
+                pace_on_pace: "时间进度 {elapsed}%（与进度持平）",
             },
         }
     }

@@ -1233,3 +1233,74 @@ describe("buildLaunchSections", () => {
     expect(section.items[1].presentation.chips).toEqual([]);
   });
 });
+
+describe("official account card management", () => {
+  it.each(["claude", "codex", "grokbuild", "agy"] as const)(
+    "protects bound %s cards in every mode while retaining native-login cards",
+    (app) => {
+      const targets = {
+        claude: "claude_official",
+        codex: "codex_oauth",
+        grokbuild: "xai_oauth",
+        agy: "agy_oauth",
+      };
+      const card = provider("bound", {
+        category: "official",
+        meta: {
+          authBinding: {
+            source: "managed_account",
+            authProvider: targets[app],
+            accountId: "account",
+          },
+        },
+      });
+      for (const view of ["direct", "route", "stack"] as AppMode[]) {
+        const { sections } = build({
+          app,
+          active: "direct",
+          view,
+          providers: [card, official, relay],
+        });
+        expect(item(sections, "bound").deleteDisabledReason).toBe(
+          "provider.form.officialManaged.deleteHint",
+        );
+        expect(item(sections, "official").deleteDisabledReason).toBeUndefined();
+      }
+    },
+  );
+  it.each(["copilot", "workbuddy", "codebuddy"] as const)(
+    "protects %s account cards in additive lists",
+    (app) => {
+      const targets = {
+        copilot: "github_copilot",
+        workbuddy: "workbuddy_account",
+        codebuddy: "codebuddy_oauth",
+      };
+      const card = provider("bound", {
+        category: "official",
+        meta: {
+          authBinding: {
+            source: "managed_account",
+            authProvider: targets[app],
+            accountId: "account",
+          },
+        },
+      });
+      const sections = buildAdditiveSections({
+        app,
+        t,
+        providers: [card],
+        isInConfig: () => false,
+        actions: {
+          add: vi.fn(),
+          remove: vi.fn(),
+          disableOmo: vi.fn(),
+          setDefault: vi.fn(),
+        },
+      });
+      expect(item(sections, "bound").deleteDisabledReason).toBe(
+        "provider.form.officialManaged.deleteHint",
+      );
+    },
+  );
+});

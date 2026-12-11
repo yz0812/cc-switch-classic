@@ -55,6 +55,7 @@ import {
 import { ProviderSectionTitle } from "./ProviderSectionTitle";
 import { Notice } from "@/components/ui/notice";
 import { extractProviderBaseUrl } from "@/utils/codexConfigUtils";
+import { hasOpenFullScreenPanel } from "@/utils/domUtils";
 import { usePiCurrentState } from "@/lib/query/pi";
 import { useQoderOfficialCards } from "@/lib/query/qoder";
 import { useCodebuddyOfficialCards } from "@/lib/query/codebuddy";
@@ -146,6 +147,7 @@ export function ProviderList({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || hasOpenFullScreenPanel()) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
         // 正在输入框/可编辑区域中时不抢占（例如添加供应商表单里）
         const target = event.target as HTMLElement | null;

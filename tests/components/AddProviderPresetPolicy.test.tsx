@@ -93,7 +93,9 @@ describe("新增供应商精简策略", () => {
     const onUniversalPresetSelect = vi.fn();
     const onManageUniversalProviders = vi.fn();
     render(
-      <AddProviderPresetContext.Provider value="codex">
+      <AddProviderPresetContext.Provider
+        value={{ appId: "codex", openAuthCenter: vi.fn() }}
+      >
         <ProviderPresetSelector
           appId="codex"
           selectedPresetId="custom"
@@ -136,7 +138,9 @@ describe("新增供应商精简策略", () => {
     (appId) => {
       const onPresetChange = vi.fn();
       render(
-        <AddProviderPresetContext.Provider value={appId}>
+        <AddProviderPresetContext.Provider
+          value={{ appId, openAuthCenter: vi.fn() }}
+        >
           <ProviderPresetSelector
             appId={appId === "omp" ? "pi" : appId}
             selectedPresetId={null}

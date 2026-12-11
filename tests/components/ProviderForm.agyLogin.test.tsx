@@ -61,7 +61,9 @@ describe("Antigravity login and API authentication", () => {
     const onSubmit = vi.fn();
     render(
       <QueryClientProvider client={createTestQueryClient()}>
-        <AddProviderPresetContext.Provider value="agy">
+        <AddProviderPresetContext.Provider
+          value={{ appId: "agy", openAuthCenter: vi.fn() }}
+        >
           <ProviderForm
             appId="agy"
             submitLabel="save-provider"

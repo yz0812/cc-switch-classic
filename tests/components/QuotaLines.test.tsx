@@ -284,6 +284,17 @@ describe("expanded quota bars", () => {
 });
 
 describe("reset countdown on the card", () => {
+  it("keeps the pace badge beside its horizontal tier", () => {
+    vi.setSystemTime(new Date("2026-10-04T10:00:00Z"));
+    const { container } = render(
+      <QuotaLines
+        lines={[{ ...lines[0], resetsAt: "2026-10-04T12:30:00Z" }]}
+      />,
+    );
+    expect(container.querySelector("[data-pace-badge]")).toBeInTheDocument();
+    expect(screen.getByText("2h30m")).toBeInTheDocument();
+  });
+
   it("uses available width and shows each tier's countdown without empty slots", () => {
     vi.setSystemTime(new Date("2026-10-04T10:00:00Z"));
     const { container, rerender } = render(<QuotaLines lines={lines} />);
@@ -295,6 +306,24 @@ describe("reset countdown on the card", () => {
     expect(screen.getByTestId("quota-update-clock")).toBeInTheDocument();
     expect(container.querySelectorAll("svg")).toHaveLength(1);
 
+    // 带重置时间但非周期档位，只显示倒计时。
+    rerender(
+      <QuotaLines
+        lines={[
+          {
+            ...lines[0],
+            key: "credits",
+            resetsAt: "2026-10-04T12:30:00Z",
+          },
+        ]}
+      />,
+    );
+    expect(
+      container.querySelector("[data-pace-badge]"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("2h30m")).toBeInTheDocument();
+
+    // 有周期的档位在已有徽章内显示时间进度。
     rerender(
       <QuotaLines
         lines={[{ ...lines[0], resetsAt: "2026-10-04T12:30:00Z" }]}

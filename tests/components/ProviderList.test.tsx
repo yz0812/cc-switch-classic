@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type ReactElement } from "react";
 import { http, HttpResponse } from "msw";
 import type { Provider, Settings } from "@/types";
+import { FullScreenPanel } from "@/components/common/FullScreenPanel";
 import {
   ProviderList,
   type SwitchModeProps,
@@ -458,6 +459,35 @@ describe("ProviderList Component", () => {
       ).not.toBeInTheDocument(),
     );
     expect(screen.getByTestId("provider-card-b")).toBeInTheDocument();
+  });
+
+  it("ignores the floating search shortcut while a full-screen panel is open", () => {
+    const provider = createProvider({ id: "alpha", name: "Alpha" });
+    useDragSortMock.mockReturnValue({
+      sortedProviders: [provider],
+      sensors: [],
+      handleDragEnd: vi.fn(),
+    });
+
+    renderWithQueryClient(
+      <>
+        <ProviderList
+          {...baseProps}
+          providers={{ alpha: provider }}
+          appId="claude"
+        />
+        <FullScreenPanel isOpen title="Edit provider" onClose={vi.fn()}>
+          <input aria-label="Provider name" />
+        </FullScreenPanel>
+      </>,
+    );
+
+    fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+
+    expect(
+      screen.queryByLabelText("provider.searchAriaLabel"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("provider-card-alpha")).toBeInTheDocument();
   });
 
   it("closes the floating search and clears the filter when switching apps", async () => {

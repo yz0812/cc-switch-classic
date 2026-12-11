@@ -40,6 +40,7 @@ import {
   type UniversalProviderPreset,
 } from "@/config/universalProviderPresets";
 import { cn } from "@/lib/utils";
+import { officialAuthTargetForPreset } from "@/lib/authBinding";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Select,
@@ -154,6 +155,8 @@ interface ProviderPresetSelectorProps {
   category?: ProviderCategory;
   /** 预设区默认折叠；测试或「从预设添加」的入口可传 true 直接展开 */
   defaultOpen?: boolean;
+  /** Claude 官方预设不能跳授权中心（配置目录在 WSL，或状态还没读到）：留在表单里 */
+  claudeOfficialBlocked?: boolean;
 }
 
 /** 第三版的同页预设网格，保留第四版的版本分组与套餐、地区切换。 */
@@ -165,12 +168,14 @@ export function ProviderPresetSelector({
   onUniversalPresetSelect,
   onManageUniversalProviders,
   defaultOpen = false,
+  claudeOfficialBlocked,
 }: Readonly<ProviderPresetSelectorProps>) {
   const { t } = useTranslation();
-  const addAppId = useContext(AddProviderPresetContext);
+  const addContext = useContext(AddProviderPresetContext);
+  const addAppId = addContext?.appId;
   const pickerEntries = useMemo(
     () =>
-      addAppId !== null
+      addAppId !== undefined
         ? getAddProviderPresetEntries(addAppId, presetEntries)
         : presetEntries,
     [addAppId, presetEntries],
@@ -187,6 +192,15 @@ export function ProviderPresetSelector({
   const requestPresetChange = (id: string) => {
     if (entry?.id === id) return;
     const next = presetEntries.find((item) => item.id === id);
+    const authTarget = officialAuthTargetForPreset(
+      addAppId === "agy" ? undefined : addAppId,
+      next?.preset.category,
+      claudeOfficialBlocked,
+    );
+    if (authTarget && addContext) {
+      addContext.openAuthCenter(authTarget);
+      return;
+    }
     if (
       entry?.preset.family &&
       next?.preset.family === entry.preset.family &&
