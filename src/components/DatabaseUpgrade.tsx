@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+import { checkForUpdate } from "@/lib/updater";
 import { RELEASES_URL } from "@/lib/repo";
 
 interface DatabaseUpgradeProps {
@@ -27,11 +28,42 @@ interface DatabaseUpgradeProps {
 }
 
 // checking: 启动时检查是否有可用更新
-// upgradable: 有可用更新，升级应用即可解决
+// upgradable: 有可用的签名安装包
+// manual: 便携版或无法确认有签名安装包，引导用户到本项目发布页
 // incompatible: 已是最新版本但数据库仍过新（可能来自第三方客户端），升级无法解决
 // updating: 正在下载/安装更新
 // error: 升级过程出错
-type Phase = "checking" | "upgradable" | "incompatible" | "updating" | "error";
+type Phase =
+  | "checking"
+  | "manual"
+  | "upgradable"
+  | "incompatible"
+  | "updating"
+  | "error";
+
+async function checkRecoveryUpdate(): Promise<{
+  version: string | null;
+  phase: "upgradable" | "manual" | "incompatible";
+}> {
+  // 恢复页启动时数据库尚未打开，不能依赖需要 AppState 的自动更新状态命令。
+  try {
+    if (!(await invoke<boolean>("is_portable_mode"))) {
+      const version = await invoke<string | null>("check_app_update_available");
+      return { version, phase: version ? "upgradable" : "incompatible" };
+    }
+  } catch {
+    // 仅发布 ZIP 时没有安装清单，继续用 Classic 发布信息判断版本。
+  }
+  try {
+    const update = await checkForUpdate();
+    return update.status === "available"
+      ? { version: update.info.availableVersion, phase: "manual" }
+      : { version: null, phase: "incompatible" };
+  } catch {
+    // 离线不等于已是最新版，也不能据此尝试安装。
+    return { version: null, phase: "manual" };
+  }
+}
 
 interface DownloadProgress {
   downloaded: number;
@@ -42,7 +74,8 @@ interface DownloadProgress {
  * 数据库版本过新（应用过旧）时的应用内恢复界面。
  *
  * 启动时先检查是否有可用更新：
- * - 有 → 提供「升级应用」一键下载+安装+重启，并展示下载进度条。
+ * - 便携版或无可用安装清单 → 打开经典版发布页手动升级。
+ * - 有安装包 → 提供「升级应用」一键下载+安装+重启，并展示下载进度条。
  * - 无 → 说明当前已是最新版本但数据库仍不兼容（通常由第三方客户端或更高版本创建），
  *   升级无法解决，及时提醒用户备份后改用兼容客户端或等待官方支持。
  */
@@ -57,26 +90,13 @@ export function DatabaseUpgrade({ payload }: DatabaseUpgradeProps) {
   const dbVersion = payload.db_version;
   const supportedVersion = payload.supported_version;
 
-  // 启动时检查可用更新，决定 upgradable / incompatible
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const version = await invoke<string | null>(
-          "check_app_update_available",
-        );
-        if (cancelled) return;
-        if (version) {
-          setAvailableVersion(version);
-          setPhase("upgradable");
-        } else {
-          setPhase("incompatible");
-        }
-      } catch {
-        // 检查失败（如离线）：仍允许尝试升级，避免完全卡死
-        if (!cancelled) setPhase("upgradable");
-      }
-    })();
+    void checkRecoveryUpdate().then(({ version, phase }) => {
+      if (cancelled) return;
+      setAvailableVersion(version);
+      setPhase(phase);
+    });
     return () => {
       cancelled = true;
     };
@@ -183,12 +203,18 @@ export function DatabaseUpgrade({ payload }: DatabaseUpgradeProps) {
           </p>
         )}
 
-        {phase === "upgradable" && availableVersion && (
+        {(phase === "upgradable" || phase === "manual") && availableVersion && (
           <p className="text-sm text-fg-2">
             {t("dbUpgrade.updateAvailable", {
               version: availableVersion,
               defaultValue: "发现新版本 v{{version}}，升级后即可继续使用。",
             })}
+          </p>
+        )}
+
+        {phase === "manual" && !availableVersion && (
+          <p className="text-sm text-fg-2">
+            {t("settings.checkUpdateFailed", "检查更新失败，请稍后重试。")}
           </p>
         )}
 
@@ -261,7 +287,9 @@ export function DatabaseUpgrade({ payload }: DatabaseUpgradeProps) {
             </Button>
           )}
 
-          {(phase === "incompatible" || phase === "error") && (
+          {(phase === "manual" ||
+            phase === "incompatible" ||
+            phase === "error") && (
             <Button
               variant="outline"
               className="gap-2"

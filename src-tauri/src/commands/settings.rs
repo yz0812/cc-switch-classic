@@ -1,6 +1,5 @@
 use crate::error::AppError;
 use tauri::{AppHandle, Emitter};
-use tauri_plugin_updater::UpdaterExt;
 
 /// 应用更新下载进度（通过 `update-download-progress` 事件发给前端）。
 #[derive(Clone, serde::Serialize)]
@@ -591,11 +590,8 @@ pub async fn download_app_update(
 /// 升级无法解决，而不是让其反复尝试。
 #[tauri::command]
 pub async fn check_app_update_available(app: AppHandle) -> Result<Option<String>, String> {
-    let updater = app
-        .updater_builder()
-        .build()
-        .map_err(|e| format!("初始化更新器失败: {e}"))?;
-    let update = updater
+    // 恢复页与安装流程必须按同一个 Classic 版本比较，不能与内核版本比较。
+    let update = crate::app_update::build_updater(&app)?
         .check()
         .await
         .map_err(|e| format!("检查更新失败: {e}"))?;
