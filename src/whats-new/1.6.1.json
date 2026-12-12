@@ -1,0 +1,33 @@
+{
+  "version": "1.6.1",
+  "items": [
+    {
+      "type": "fix",
+      "zh": "修复快速切换 Antigravity 账号后显示旧额度或超时提示的问题。",
+      "zh-TW": "修正快速切換 Antigravity 帳號後顯示舊額度或逾時提示的問題。",
+      "en": "Fixed stale quota and timeout messages after switching Antigravity accounts quickly.",
+      "ja": "Antigravity のアカウント切替後に古い利用枠やタイムアウトが表示される問題を修正。"
+    },
+    {
+      "type": "fix",
+      "zh": "修复 Grok Build 解析部分流式响应失败的问题。",
+      "zh-TW": "修正 Grok Build 無法解析部分串流回應的問題。",
+      "en": "Fixed Grok Build parsing errors in streamed Chat and Anthropic responses.",
+      "ja": "Grok Build が一部のストリーミング応答を解析できない問題を修正。"
+    },
+    {
+      "type": "fix",
+      "zh": "数据库版本过新时，便携版可从恢复页打开发布页手动更新。",
+      "zh-TW": "資料庫版本過新時，免安裝版可從復原頁開啟發佈頁手動更新。",
+      "en": "When the database is too new, portable users can open the releases page from recovery.",
+      "ja": "データベースが新しすぎる場合、ポータブル版の復旧画面からリリースページを開けます。"
+    },
+    {
+      "type": "fix",
+      "zh": "修复部分套餐额度查询访问本机地址时误走代理的问题。",
+      "zh-TW": "修正部分方案額度查詢存取本機位址時誤用代理的問題。",
+      "en": "Fixed some plan quota checks using a proxy for local addresses.",
+      "ja": "一部の利用枠の照会でローカルアドレスへの通信がプロキシを経由する問題を修正。"
+    }
+  ]
+}

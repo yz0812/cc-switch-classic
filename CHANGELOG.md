@@ -5,6 +5,14 @@ All notable changes to CC Switch will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Classic（经典版）1.6.1 — 2026-12-12
+
+- 修复快速切换 Antigravity 账号时，旧查询的额度或超时提示可能显示在新账号上的问题。
+- 修复 Grok Build 通过 Chat 或 Anthropic 接口接收流式响应时，因缺少事件序号、错误码或缓存用量字段而解析失败的问题。
+- 数据库版本过新时，恢复页按经典版版本检查更新。便携版或缺少安装清单时可直接打开发布页手动更新，离线时不再误报已是最新版。
+- 修复部分套餐额度请求访问本机地址时误走代理的问题，并更新五家供应商的预设服务地址，不改写已保存的配置。
+- 同步官方主线至 `5a402b22`，内核版本仍为 4.0.52。
+
 ## Classic（经典版）1.6.0 — 2026-12-11
 
 - 同步官方主线至 `deb12b5c`，内核从 4.0.51 升至 4.0.52，包含正式版标签之后的官方账号卡片和会话大纲改动。
