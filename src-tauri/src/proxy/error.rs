@@ -313,7 +313,11 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         drop(listener);
 
-        let error = reqwest::Client::new()
+        // 测试只连接本机空端口，不能让系统代理把拒绝连接改写为 HTTP 响应。
+        let error = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .unwrap()
             .get(format!(
                 "http://127.0.0.1:{port}/v1/responses?key=secret-token"
             ))
